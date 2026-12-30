@@ -110,6 +110,35 @@ const REQUIRED_DOCUMENTS = [
   { id: 'certification', title: 'Translator Certification Statement', desc: 'Signed statement confirming the accuracy and completeness of the translation.' },
 ];
 
+const TRANSLATION_RULES = [
+  { title: 'Keep the exact meaning', desc: 'Translate what the original says. Do not add, remove, or change any information.' },
+  { title: 'Copy names, dates, and numbers', desc: 'Write names, ID numbers, dates, and amounts exactly as they appear in the original.' },
+  { title: 'Translate every page', desc: 'Include all pages, stamps, seals, signatures, and notes, including the back side if it has writing.' },
+  { title: 'Follow the original layout', desc: 'Keep headings, tables, and the order of fields close to the original document.' },
+  { title: 'Use the requested language', desc: 'Translate into the language asked for by the office, school, or visa center.' },
+  { title: 'Use clear, simple wording', desc: 'Write in standard language that any reader can understand, without unexplained shortcuts.' },
+];
+
+const CERTIFIED_INFO = {
+  what: 'A certified translation comes with a signed statement from the translator. It confirms that the translation is complete and accurate.',
+  when: 'It is usually needed for visas, immigration, courts, universities, licensing, and other official submissions.',
+  includes: [
+    'A signed statement saying the translation is accurate and complete.',
+    'The translator\'s full name, signature, and the date of translation.',
+    'Contact details or translator ID, if the receiving office asks for them.',
+    'A copy of the original document attached to the translation.',
+    'An official stamp or notary seal, only if the office asks for one.',
+  ],
+};
+
+const VERIFICATION_STEPS = [
+  { id: 'certificate', title: 'Check the signed certificate', desc: 'Make sure the translator\'s statement, signature, and date are included.' },
+  { id: 'details', title: 'Compare names and numbers', desc: 'Check that names, dates, ID numbers, and places match the original document.' },
+  { id: 'completeness', title: 'Check that nothing is missing', desc: 'Confirm every page, stamp, seal, and handwritten note is covered.' },
+  { id: 'rules', title: 'Confirm office requirements', desc: 'Ask the receiving office if they need notarization, attestation, or a set format.' },
+  { id: 'copies', title: 'Keep copies for your records', desc: 'Save a copy of the original and the certified translation before submitting.' },
+];
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -128,6 +157,7 @@ export default function App() {
   const [eligibility, setEligibility] = useState({});
   const [requiredDocs, setRequiredDocs] = useState({});
   const [requiredFilter, setRequiredFilter] = useState('All');
+  const [verificationChecks, setVerificationChecks] = useState({});
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -153,13 +183,15 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
   const toggleEligibility = (id) => { setEligibility((p) => ({ ...p, [id]: !p[id] })); };
   const eligibilityDone = ELIGIBILITY_ITEMS.filter((i) => eligibility[i.id]).length;
   const eligibilityReady = eligibilityDone === ELIGIBILITY_ITEMS.length;
+  const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
+  const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
   const completedDocs = REQUIRED_DOCUMENTS.filter((d) => requiredDocs[d.id] === 'completed').length;
   const missingDocs = REQUIRED_DOCUMENTS.filter((d) => requiredDocs[d.id] === 'missing').length;
@@ -249,6 +281,7 @@ export default function App() {
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
               <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Required Documents" desc={`Mark each document as completed or missing (${completedDocs}/${REQUIRED_DOCUMENTS.length} ready).`} onPress={() => setScreen('requiredDocuments')} />
+              <ServiceCard icon="✦" iconBg="#FFF5EA" iconColor="#C2650A" title="Translation Requirements" desc="Learn about certified translations and how to verify your documents." onPress={() => setScreen('translationRequirements')} />
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
@@ -476,6 +509,75 @@ export default function App() {
             </>
           )}
 
+          {screen === 'translationRequirements' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Translation Requirements</Text>
+                <Text style={styles.dashWelcome}>What you need to know</Text>
+                <Text style={styles.dashSub}>Simple rules for a correct translation, plus what a certified translation includes and how to check it.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Selected language</Text>
+                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} · {selectedLanguage.native}</Text>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>What every translation must include</Text><Text style={styles.sectionHint}>{TRANSLATION_RULES.length} rules</Text></View>
+              <View style={styles.checklistCard}>
+                {TRANSLATION_RULES.map((rule, index) => (
+                  <View key={rule.title} style={[styles.itemRow, index === TRANSLATION_RULES.length - 1 && { borderBottomWidth: 0 }]}>
+                    <View style={styles.reqRuleNum}><Text style={styles.reqRuleNumText}>{index + 1}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.eligItemTitle}>{rule.title}</Text>
+                      <Text style={styles.eligItemDesc}>{rule.desc}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Certified translation</Text><Text style={styles.sectionHint}>For official use</Text></View>
+              <View style={styles.certCard}>
+                <View style={styles.certHeader}>
+                  <View style={styles.certIcon}><Text style={styles.certIconText}>✓</Text></View>
+                  <Text style={styles.certTitle}>What is it?</Text>
+                </View>
+                <Text style={styles.certBody}>{CERTIFIED_INFO.what}</Text>
+                <View style={styles.infoDivider} />
+                <Text style={styles.certTitle}>When do you need it?</Text>
+                <Text style={styles.certBody}>{CERTIFIED_INFO.when}</Text>
+                <View style={styles.infoDivider} />
+                <Text style={styles.infoReqTitle}>What the certificate must include</Text>
+                {CERTIFIED_INFO.includes.map((line, i) => (
+                  <View key={i} style={styles.reqRow}>
+                    <View style={[styles.reqBullet, { backgroundColor: '#C2650A' }]} />
+                    <Text style={styles.reqText}>{line}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>How to verify your translation</Text><Text style={styles.sectionHint}>{verificationDone}/{VERIFICATION_STEPS.length} checked</Text></View>
+              <View style={styles.checklistCard}>
+                {VERIFICATION_STEPS.map((step, index) => {
+                  const isDone = !!verificationChecks[step.id];
+                  return (
+                    <TouchableOpacity key={step.id} style={[styles.itemRow, index === VERIFICATION_STEPS.length - 1 && { borderBottomWidth: 0 }]} activeOpacity={0.8} onPress={() => toggleVerification(step.id)}>
+                      <View style={[styles.checkbox, isDone && styles.verifCheckboxDone]}>{isDone && <Text style={styles.checkmark}>✓</Text>}</View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.eligItemTitle, isDone && styles.itemTextDone]}>{step.title}</Text>
+                        <Text style={styles.eligItemDesc}>{step.desc}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Simple reminder</Text>
+                <Text style={styles.noteText}>Rules can differ between offices and countries. Check with the place that will receive your translation to confirm what they accept.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('requiredDocuments')}><Text style={styles.primaryBtnText}>View Required Documents</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'language' && (
             <>
               <View style={styles.langHero}>
@@ -594,6 +696,7 @@ const styles = StyleSheet.create({
   langGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginBottom:18}, langCard:{width:'47%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',minHeight:104}, langCardActive:{borderColor:'#1D4ED8',backgroundColor:'#F5F9FF'}, langCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}, langNative:{fontSize:18,fontWeight:'700',color:'#16253B',flex:1}, langCheck:{width:22,height:22,borderRadius:11,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, langCheckText:{color:'#FFFFFF',fontSize:12,fontWeight:'800'}, langName:{fontSize:14,fontWeight:'800',color:'#24344A'}, langNameActive:{color:'#1D4ED8'}, langGroup:{fontSize:11,color:'#7A879A',marginTop:3,fontWeight:'600'},
   eligHero:{backgroundColor:'#047857',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#047857',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, eligStatusCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:18,flexDirection:'row',gap:14,alignItems:'flex-start'}, eligStatusIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, eligStatusIconText:{fontSize:20,fontWeight:'800'}, eligStatusTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:4}, eligStatusDesc:{fontSize:13,color:'#5E6F8D',lineHeight:20}, eligItemTitle:{fontSize:15,fontWeight:'700',color:'#24344A',marginBottom:3}, eligItemDesc:{fontSize:13,color:'#6B778C',lineHeight:19},
   reqDocsHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, reqDocsTrack:{height:8,borderRadius:999,overflow:'hidden',marginTop:14}, reqDocsTrackFill:{height:'100%',backgroundColor:'#FFFFFF',borderRadius:999}, reqDocsCounts:{flexDirection:'row',gap:10,marginTop:14}, reqDocsCountBox:{flex:1,backgroundColor:'rgba(255,255,255,0.14)',borderRadius:14,paddingVertical:10,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, reqDocsCountValue:{color:'#FFFFFF',fontSize:20,fontWeight:'800'}, reqDocsCountLabel:{color:'#DBEAFE',fontSize:11,fontWeight:'600',marginTop:2},
+  reqRuleNum:{width:28,height:28,borderRadius:9,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center',marginTop:1}, reqRuleNumText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, certCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#F3E2CC',shadowColor:'#C2650A',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, certHeader:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10}, certIcon:{width:34,height:34,borderRadius:11,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, certIconText:{fontSize:17,fontWeight:'800',color:'#C2650A'}, certTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, certBody:{fontSize:14,color:'#4A5A72',lineHeight:21}, verifCheckboxDone:{backgroundColor:'#059669',borderColor:'#059669'},
   reqDocRow:{flexDirection:'row',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, reqDocBadge:{width:30,height:30,borderRadius:10,backgroundColor:'#F1F5F9',alignItems:'center',justifyContent:'center',marginTop:1}, reqDocBadgeDone:{backgroundColor:'#DCFCE7'}, reqDocBadgeMissing:{backgroundColor:'#FEE2E2'}, reqDocBadgeText:{fontSize:15,fontWeight:'800',color:'#94A3B8'}, reqDocBadgeTextDone:{color:'#047857'}, reqDocBadgeTextMissing:{color:'#DC2626'}, reqDocTitle:{fontSize:15,fontWeight:'800',color:'#24344A',marginBottom:4}, reqDocDesc:{fontSize:13,color:'#6B778C',lineHeight:19}, reqDocActions:{flexDirection:'row',gap:8,marginTop:10}, reqDocAction:{paddingVertical:7,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, reqDocActionText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, reqDocActionDone:{backgroundColor:'#DCFCE7',borderColor:'#86EFAC'}, reqDocActionTextDone:{color:'#047857'}, reqDocActionMissing:{backgroundColor:'#FEE2E2',borderColor:'#FCA5A5'}, reqDocActionTextMissing:{color:'#DC2626'}, reqDocsEmpty:{fontSize:14,color:'#6B778C',textAlign:'center',paddingVertical:20},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
