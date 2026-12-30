@@ -90,7 +90,13 @@ const DOCUMENTS = [
 ];
 
 export default function App() {
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [screen, setScreen] = useState('welcome');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [user, setUser] = useState(null);
+
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(DOCUMENTS[0].id);
   const [checked, setChecked] = useState({});
@@ -120,7 +126,32 @@ export default function App() {
   const progress = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
   const selectedDone = selected.items.filter((_, i) => checked[${selected.id}-]).length;
 
-  if (showWelcome) {
+  const resetAuth = () => {
+    setAuthError('');
+    setPassword('');
+  };
+
+  const handleLogin = () => {
+    if (!email.trim() || !password.trim()) {
+      setAuthError('Please enter your email and password.');
+      return;
+    }
+    setUser({ name: name.trim() || 'Reviewer', email: email.trim() });
+    setAuthError('');
+    setScreen('main');
+  };
+
+  const handleSignUp = () => {
+    if (!name.trim() || !email.trim() || !password.trim()) {
+      setAuthError('Please fill in name, email, and password.');
+      return;
+    }
+    setUser({ name: name.trim(), email: email.trim() });
+    setAuthError('');
+    setScreen('main');
+  };
+
+  if (screen === 'welcome') {
     return (
       <SafeAreaView style={styles.welcomeSafe}>
         <StatusBar barStyle="dark-content" backgroundColor="#F4F8FF" />
@@ -158,13 +189,114 @@ export default function App() {
             <TouchableOpacity
               style={styles.getStartedBtn}
               activeOpacity={0.9}
-              onPress={() => setShowWelcome(false)}
+              onPress={() => {
+                resetAuth();
+                setScreen('login');
+              }}
             >
               <Text style={styles.getStartedText}>Get Started</Text>
             </TouchableOpacity>
             <Text style={styles.welcomeFoot}>Accurate. Simple. Professional.</Text>
           </View>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (screen === 'login' || screen === 'register') {
+    const isLogin = screen === 'login';
+    return (
+      <SafeAreaView style={styles.authSafe}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F4F8FF" />
+        <ScrollView contentContainerStyle={styles.authPage} keyboardShouldPersistTaps="handled">
+          <TouchableOpacity
+            style={styles.backLink}
+            onPress={() => {
+              resetAuth();
+              setScreen('welcome');
+            }}
+          >
+            <Text style={styles.backLinkText}>← Back</Text>
+          </TouchableOpacity>
+
+          <View style={styles.authHeader}>
+            <View style={styles.authLogo}>
+              <Text style={styles.authLogoText}>TC</Text>
+            </View>
+            <Text style={styles.authTitle}>{isLogin ? 'Welcome back' : 'Create account'}</Text>
+            <Text style={styles.authSubtitle}>
+              {isLogin
+                ? 'Log in to continue your translation reviews.'
+                : 'Sign up to start managing your translation checklists.'}
+            </Text>
+          </View>
+
+          <View style={styles.authCard}>
+            {!isLogin && (
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>Full name</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Enter your name"
+                  placeholderTextColor="#8A94A6"
+                  style={styles.input}
+                />
+              </View>
+            )}
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Email address</Text>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Enter your email"
+                placeholderTextColor="#8A94A6"
+                style={styles.input}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Password</Text>
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter your password"
+                placeholderTextColor="#8A94A6"
+                style={styles.input}
+                secureTextEntry
+              />
+            </View>
+
+            {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
+
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              activeOpacity={0.9}
+              onPress={isLogin ? handleLogin : handleSignUp}
+            >
+              <Text style={styles.primaryBtnText}>{isLogin ? 'Login' : 'Sign Up'}</Text>
+            </TouchableOpacity>
+
+            <View style={styles.switchRow}>
+              <Text style={styles.switchText}>
+                {isLogin ? "Don't have an account? " : 'Already have an account? '}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  resetAuth();
+                  setScreen(isLogin ? 'register' : 'login');
+                }}
+              >
+                <Text style={styles.switchLink}>{isLogin ? 'Sign Up' : 'Login'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Text style={styles.authFoot}>TransCheck keeps your review workflow simple and organized.</Text>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -184,7 +316,7 @@ export default function App() {
             </View>
           </View>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Professional review</Text>
+            <Text style={styles.badgeText}>{user?.name ? Hi,  : 'Professional review'}</Text>
           </View>
         </View>
 
@@ -324,18 +456,9 @@ function Stat({ label, value }) {
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: '#F6F8FB',
-  },
-  page: {
-    padding: 20,
-    paddingBottom: 32,
-  },
-  welcomeSafe: {
-    flex: 1,
-    backgroundColor: '#F4F8FF',
-  },
+  safe: { flex: 1, backgroundColor: '#F6F8FB' },
+  page: { padding: 20, paddingBottom: 32 },
+  welcomeSafe: { flex: 1, backgroundColor: '#F4F8FF' },
   welcomePage: {
     flex: 1,
     paddingHorizontal: 24,
@@ -344,9 +467,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#F4F8FF',
   },
-  welcomeTop: {
-    alignItems: 'flex-start',
-  },
+  welcomeTop: { alignItems: 'flex-start' },
   welcomeBadge: {
     backgroundColor: '#EAF2FF',
     paddingHorizontal: 12,
@@ -355,18 +476,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D6E6FF',
   },
-  welcomeBadgeText: {
-    color: '#1D4ED8',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  welcomeHero: {
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  logoWrap: {
-    marginBottom: 28,
-  },
+  welcomeBadgeText: { color: '#1D4ED8', fontSize: 12, fontWeight: '700' },
+  welcomeHero: { alignItems: 'center', paddingHorizontal: 8 },
+  logoWrap: { marginBottom: 28 },
   logoOuter: {
     width: 120,
     height: 120,
@@ -390,12 +502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoText: {
-    color: '#FFFFFF',
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
+  logoText: { color: '#FFFFFF', fontSize: 34, fontWeight: '800', letterSpacing: 1 },
   welcomeName: {
     fontSize: 42,
     fontWeight: '800',
@@ -420,11 +527,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
     maxWidth: 320,
   },
-  featureList: {
-    width: '100%',
-    gap: 14,
-    marginTop: 4,
-  },
+  featureList: { width: '100%', gap: 14, marginTop: 4 },
   featureRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -444,21 +547,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  featureIconText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  featureText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#334A70',
-    lineHeight: 20,
-    fontWeight: '500',
-  },
-  welcomeBottom: {
-    paddingTop: 24,
-  },
+  featureIconText: { color: '#1D4ED8', fontSize: 14, fontWeight: '800' },
+  featureText: { flex: 1, fontSize: 14, color: '#334A70', lineHeight: 20, fontWeight: '500' },
+  welcomeBottom: { paddingTop: 24 },
   getStartedBtn: {
     backgroundColor: '#1D4ED8',
     paddingVertical: 17,
@@ -471,19 +562,70 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
-  getStartedText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+  getStartedText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: 0.2 },
+  welcomeFoot: { marginTop: 16, textAlign: 'center', color: '#6B7C99', fontSize: 13, fontWeight: '500' },
+
+  authSafe: { flex: 1, backgroundColor: '#F4F8FF' },
+  authPage: { padding: 24, paddingBottom: 32, flexGrow: 1 },
+  backLink: { alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 10 },
+  backLinkText: { color: '#1D4ED8', fontSize: 14, fontWeight: '700' },
+  authHeader: { alignItems: 'center', marginBottom: 24, marginTop: 10 },
+  authLogo: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#1D4ED8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
   },
-  welcomeFoot: {
-    marginTop: 16,
-    textAlign: 'center',
-    color: '#6B7C99',
-    fontSize: 13,
-    fontWeight: '500',
+  authLogoText: { color: '#FFFFFF', fontSize: 24, fontWeight: '800' },
+  authTitle: { fontSize: 30, fontWeight: '800', color: '#102A56', marginBottom: 8, textAlign: 'center' },
+  authSubtitle: { fontSize: 15, color: '#5E6F8D', textAlign: 'center', lineHeight: 22, maxWidth: 300 },
+  authCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E3EAF5',
+    shadowColor: '#1A2B4C',
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
+  fieldGroup: { marginBottom: 16 },
+  label: { fontSize: 13, fontWeight: '700', color: '#24344A', marginBottom: 8 },
+  input: {
+    backgroundColor: '#F8FAFD',
+    borderWidth: 1,
+    borderColor: '#D9E5F5',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: Platform.OS === 'ios' ? 14 : 12,
+    fontSize: 15,
+    color: '#142033',
+  },
+  errorText: { color: '#DC2626', fontSize: 13, marginBottom: 12, fontWeight: '500' },
+  primaryBtn: {
+    backgroundColor: '#1D4ED8',
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 18, flexWrap: 'wrap' },
+  switchText: { color: '#5E6F8D', fontSize: 14 },
+  switchLink: { color: '#1D4ED8', fontSize: 14, fontWeight: '700' },
+  authFoot: { marginTop: 22, textAlign: 'center', color: '#6B7C99', fontSize: 13, lineHeight: 20 },
+
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -491,12 +633,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     gap: 12,
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   logoMark: {
     width: 44,
     height: 44,
@@ -505,22 +642,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoMarkText: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  brand: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#142033',
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: 13,
-    color: '#6B778C',
-    marginTop: 2,
-  },
+  logoMarkText: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
+  brand: { fontSize: 26, fontWeight: '800', color: '#142033', letterSpacing: -0.5 },
+  tagline: { fontSize: 13, color: '#6B778C', marginTop: 2 },
   badge: {
     backgroundColor: '#EDF4FF',
     paddingHorizontal: 10,
@@ -529,11 +653,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D7E6FF',
   },
-  badgeText: {
-    color: '#1D4ED8',
-    fontSize: 11,
-    fontWeight: '700',
-  },
+  badgeText: { color: '#1D4ED8', fontSize: 11, fontWeight: '700' },
   heroCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
@@ -547,11 +667,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 2,
   },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   heroLabel: {
     fontSize: 12,
     fontWeight: '700',
@@ -560,19 +676,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginBottom: 6,
   },
-  heroTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#142033',
-    marginBottom: 6,
-    letterSpacing: -0.5,
-  },
-  heroSub: {
-    fontSize: 14,
-    color: '#5F6C80',
-    lineHeight: 20,
-    paddingRight: 8,
-  },
+  heroTitle: { fontSize: 30, fontWeight: '800', color: '#142033', marginBottom: 6, letterSpacing: -0.5 },
+  heroSub: { fontSize: 14, color: '#5F6C80', lineHeight: 20, paddingRight: 8 },
   progressRing: {
     width: 72,
     height: 72,
@@ -583,28 +688,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressRingText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1D4ED8',
-  },
-  track: {
-    height: 10,
-    backgroundColor: '#EDF1F6',
-    borderRadius: 999,
-    marginTop: 18,
-    overflow: 'hidden',
-  },
-  trackFill: {
-    height: '100%',
-    backgroundColor: '#2F6BFF',
-    borderRadius: 999,
-  },
-  heroStats: {
-    flexDirection: 'row',
-    marginTop: 18,
-    gap: 10,
-  },
+  progressRingText: { fontSize: 16, fontWeight: '800', color: '#1D4ED8' },
+  track: { height: 10, backgroundColor: '#EDF1F6', borderRadius: 999, marginTop: 18, overflow: 'hidden' },
+  trackFill: { height: '100%', backgroundColor: '#2F6BFF', borderRadius: 999 },
+  heroStats: { flexDirection: 'row', marginTop: 18, gap: 10 },
   stat: {
     flex: 1,
     backgroundColor: '#F8FAFC',
@@ -615,33 +702,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EEF2F7',
   },
-  statValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#142033',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6B778C',
-    marginTop: 4,
-    fontWeight: '600',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#142033',
-  },
-  sectionHint: {
-    fontSize: 12,
-    color: '#6B778C',
-    fontWeight: '500',
-  },
+  statValue: { fontSize: 20, fontWeight: '800', color: '#142033' },
+  statLabel: { fontSize: 12, color: '#6B778C', marginTop: 4, fontWeight: '600' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: '#142033' },
+  sectionHint: { fontSize: 12, color: '#6B778C', fontWeight: '500' },
   search: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -653,10 +718,7 @@ const styles = StyleSheet.create({
     color: '#142033',
     marginBottom: 14,
   },
-  docRow: {
-    paddingBottom: 6,
-    gap: 12,
-  },
+  docRow: { paddingBottom: 6, gap: 12 },
   docCard: {
     width: 150,
     backgroundColor: '#FBFCFE',
@@ -667,38 +729,11 @@ const styles = StyleSheet.create({
     marginRight: 12,
     minHeight: 118,
   },
-  docIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  docDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  docTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1C2A3A',
-    marginBottom: 4,
-  },
-  docMeta: {
-    fontSize: 12,
-    color: '#6B778C',
-    fontWeight: '500',
-  },
-  activeBar: {
-    position: 'absolute',
-    bottom: 10,
-    left: 14,
-    right: 14,
-    height: 3,
-    borderRadius: 999,
-  },
+  docIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  docDot: { width: 12, height: 12, borderRadius: 6 },
+  docTitle: { fontSize: 15, fontWeight: '700', color: '#1C2A3A', marginBottom: 4 },
+  docMeta: { fontSize: 12, color: '#6B778C', fontWeight: '500' },
+  activeBar: { position: 'absolute', bottom: 10, left: 14, right: 14, height: 3, borderRadius: 999 },
   checklistCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
@@ -712,52 +747,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 2,
   },
-  checklistHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  checklistLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6B778C',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  checklistTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#142033',
-    marginBottom: 4,
-  },
-  checklistSub: {
-    fontSize: 14,
-    color: '#5F6C80',
-  },
-  countPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  countPillText: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#EDF1F5',
-    marginVertical: 16,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: 12,
-    gap: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F5F9',
-  },
+  checklistHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  checklistLabel: { fontSize: 12, fontWeight: '700', color: '#6B778C', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 },
+  checklistTitle: { fontSize: 24, fontWeight: '800', color: '#142033', marginBottom: 4 },
+  checklistSub: { fontSize: 14, color: '#5F6C80' },
+  countPill: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  countPillText: { fontSize: 13, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: '#EDF1F5', marginVertical: 16 },
+  itemRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12, gap: 14, borderBottomWidth: 1, borderBottomColor: '#F2F5F9' },
   checkbox: {
     width: 24,
     height: 24,
@@ -769,46 +766,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 1,
   },
-  checkmark: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-    lineHeight: 16,
-  },
-  itemText: {
-    fontSize: 15,
-    color: '#24344A',
-    lineHeight: 22,
-    flex: 1,
-  },
-  itemTextDone: {
-    color: '#7A8699',
-    textDecorationLine: 'line-through',
-  },
-  noteBox: {
-    marginTop: 18,
-    backgroundColor: '#F7FAFC',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#EDF2F7',
-  },
-  noteTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 4,
-  },
-  noteText: {
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 19,
-  },
-  footer: {
-    textAlign: 'center',
-    color: '#7B8798',
-    fontSize: 12,
-    marginTop: 20,
-    fontWeight: '500',
-  },
+  checkmark: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', lineHeight: 16 },
+  itemText: { fontSize: 15, color: '#24344A', lineHeight: 22, flex: 1 },
+  itemTextDone: { color: '#7A8699', textDecorationLine: 'line-through' },
+  noteBox: { marginTop: 18, backgroundColor: '#F7FAFC', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#EDF2F7' },
+  noteTitle: { fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 4 },
+  noteText: { fontSize: 13, color: '#64748B', lineHeight: 19 },
+  footer: { textAlign: 'center', color: '#7B8798', fontSize: 12, marginTop: 20, fontWeight: '500' },
 });
