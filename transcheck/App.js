@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, Platform } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 
 const LANGUAGES = [
   { code: 'hi', name: 'Hindi', native: 'हिन्दी', group: 'Indian' },
@@ -158,6 +159,8 @@ export default function App() {
   const [requiredDocs, setRequiredDocs] = useState({});
   const [requiredFilter, setRequiredFilter] = useState('All');
   const [verificationChecks, setVerificationChecks] = useState({});
+  const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [uploadError, setUploadError] = useState('');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -183,13 +186,44 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
   const toggleEligibility = (id) => { setEligibility((p) => ({ ...p, [id]: !p[id] })); };
   const eligibilityDone = ELIGIBILITY_ITEMS.filter((i) => eligibility[i.id]).length;
   const eligibilityReady = eligibilityDone === ELIGIBILITY_ITEMS.length;
+  const handlePickDocuments = async () => {
+    setUploadError('');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/jpeg', 'image/png'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      const assets = result.assets || [];
+      const allowed = /\.(pdf|jpe?g|png)$/i;
+      const picked = assets.filter((asset) => allowed.test(asset.name || ''));
+      const skipped = assets.length - picked.length;
+      if (skipped > 0) setUploadError(`${skipped} file${skipped > 1 ? 's' : ''} skipped. Only PDF, JPG, and PNG files are allowed.`);
+      if (picked.length > 0) {
+        setUploadedFiles((prev) => [
+          ...prev,
+          ...picked.map((asset) => ({
+            id: `${Date.now()}-${Math.random()}-${asset.name}`,
+            name: asset.name,
+            size: asset.size,
+            mimeType: asset.mimeType,
+            uri: asset.uri,
+          })),
+        ]);
+      }
+    } catch (_error) {
+      setUploadError('Could not select files. Please try again.');
+    }
+  };
+  const removeUploadedFile = (id) => { setUploadedFiles((prev) => prev.filter((file) => file.id !== id)); };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
@@ -282,6 +316,7 @@ export default function App() {
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
               <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Required Documents" desc={`Mark each document as completed or missing (${completedDocs}/${REQUIRED_DOCUMENTS.length} ready).`} onPress={() => setScreen('requiredDocuments')} />
               <ServiceCard icon="✦" iconBg="#FFF5EA" iconColor="#C2650A" title="Translation Requirements" desc="Learn about certified translations and how to verify your documents." onPress={() => setScreen('translationRequirements')} />
+              <ServiceCard icon="↑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Document Upload" desc={`Select PDF, JPG, or PNG files (${uploadedFiles.length} selected).`} onPress={() => setScreen('upload')} />
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
@@ -578,6 +613,70 @@ export default function App() {
             </>
           )}
 
+          {screen === 'upload' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Document Upload</Text>
+                <Text style={styles.dashWelcome}>Select your files</Text>
+                <Text style={styles.dashSub}>Choose clear copies of your documents in PDF, JPG, or PNG format.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Selected files</Text>
+                  <Text style={styles.langSelectedValue}>{uploadedFiles.length} file{uploadedFiles.length === 1 ? '' : 's'} ready</Text>
+                </View>
+              </View>
+
+              <View style={styles.uploadPickCard}>
+                <View style={styles.uploadFormats}>
+                  <View style={styles.uploadFormatPill}><Text style={styles.uploadFormatText}>PDF</Text></View>
+                  <View style={styles.uploadFormatPill}><Text style={styles.uploadFormatText}>JPG</Text></View>
+                  <View style={styles.uploadFormatPill}><Text style={styles.uploadFormatText}>PNG</Text></View>
+                </View>
+                <TouchableOpacity style={styles.uploadBtn} activeOpacity={0.9} onPress={handlePickDocuments}>
+                  <Text style={styles.uploadBtnIcon}>↑</Text>
+                  <Text style={styles.uploadBtnText}>Choose Files</Text>
+                  <Text style={styles.uploadBtnSub}>PDF, JPG, or PNG from your device</Text>
+                </TouchableOpacity>
+                {uploadError ? <Text style={styles.uploadErrorText}>{uploadError}</Text> : null}
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Uploaded files</Text><Text style={styles.sectionHint}>{uploadedFiles.length} selected</Text></View>
+              {uploadedFiles.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>▤</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No files selected yet</Text>
+                  <Text style={styles.uploadEmptyDesc}>Tap Choose Files to add PDF, JPG, or PNG documents for translation.</Text>
+                </View>
+              ) : (
+                <View style={styles.checklistCard}>
+                  {uploadedFiles.map((file, index) => {
+                    const ext = (file.name || '').split('.').pop().toUpperCase();
+                    const sizeText = file.size != null
+                      ? (file.size < 1024 ? `${file.size} B` : file.size < 1024 * 1024 ? `${(file.size / 1024).toFixed(1)} KB` : `${(file.size / (1024 * 1024)).toFixed(1)} MB`)
+                      : 'Size unknown';
+                    return (
+                      <View key={file.id} style={[styles.uploadFileRow, index === uploadedFiles.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={styles.uploadFileIcon}><Text style={styles.uploadFileIconText}>{ext === 'PDF' ? 'PDF' : 'IMG'}</Text></View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.uploadFileName} numberOfLines={2}>{file.name}</Text>
+                          <Text style={styles.uploadFileMeta}>{ext} · {sizeText}</Text>
+                        </View>
+                        <TouchableOpacity style={styles.uploadRemoveBtn} activeOpacity={0.8} onPress={() => removeUploadedFile(file.id)} accessibilityLabel={`Remove ${file.name}`}>
+                          <Text style={styles.uploadRemoveText}>✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Helpful tip</Text>
+                <Text style={styles.noteText}>Make sure each scan is clear and includes all pages. Tap ✕ beside a file to remove it from the list.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('requiredDocuments')}><Text style={styles.primaryBtnText}>Check Required Documents</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'language' && (
             <>
               <View style={styles.langHero}>
@@ -696,6 +795,7 @@ const styles = StyleSheet.create({
   langGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginBottom:18}, langCard:{width:'47%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',minHeight:104}, langCardActive:{borderColor:'#1D4ED8',backgroundColor:'#F5F9FF'}, langCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}, langNative:{fontSize:18,fontWeight:'700',color:'#16253B',flex:1}, langCheck:{width:22,height:22,borderRadius:11,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, langCheckText:{color:'#FFFFFF',fontSize:12,fontWeight:'800'}, langName:{fontSize:14,fontWeight:'800',color:'#24344A'}, langNameActive:{color:'#1D4ED8'}, langGroup:{fontSize:11,color:'#7A879A',marginTop:3,fontWeight:'600'},
   eligHero:{backgroundColor:'#047857',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#047857',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, eligStatusCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:18,flexDirection:'row',gap:14,alignItems:'flex-start'}, eligStatusIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, eligStatusIconText:{fontSize:20,fontWeight:'800'}, eligStatusTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:4}, eligStatusDesc:{fontSize:13,color:'#5E6F8D',lineHeight:20}, eligItemTitle:{fontSize:15,fontWeight:'700',color:'#24344A',marginBottom:3}, eligItemDesc:{fontSize:13,color:'#6B778C',lineHeight:19},
   reqDocsHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, reqDocsTrack:{height:8,borderRadius:999,overflow:'hidden',marginTop:14}, reqDocsTrackFill:{height:'100%',backgroundColor:'#FFFFFF',borderRadius:999}, reqDocsCounts:{flexDirection:'row',gap:10,marginTop:14}, reqDocsCountBox:{flex:1,backgroundColor:'rgba(255,255,255,0.14)',borderRadius:14,paddingVertical:10,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, reqDocsCountValue:{color:'#FFFFFF',fontSize:20,fontWeight:'800'}, reqDocsCountLabel:{color:'#DBEAFE',fontSize:11,fontWeight:'600',marginTop:2},
+  uploadPickCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#E7EBF2',marginBottom:20,shadowColor:'#1A2B4C',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, uploadFormats:{flexDirection:'row',gap:8,marginBottom:16}, uploadFormatPill:{backgroundColor:'#EAF2FF',paddingHorizontal:12,paddingVertical:6,borderRadius:999,borderWidth:1,borderColor:'#D6E6FF'}, uploadFormatText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, uploadBtn:{borderWidth:2,borderStyle:'dashed',borderColor:'#93B4F5',backgroundColor:'#F7FAFF',borderRadius:18,paddingVertical:24,alignItems:'center'}, uploadBtnIcon:{fontSize:28,fontWeight:'800',color:'#1D4ED8',marginBottom:6}, uploadBtnText:{fontSize:17,fontWeight:'800',color:'#1D4ED8'}, uploadBtnSub:{fontSize:13,color:'#6B778C',marginTop:4}, uploadErrorText:{color:'#DC2626',fontSize:13,marginTop:12,fontWeight:'600',lineHeight:19}, uploadEmptyCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:24,alignItems:'center',borderWidth:1,borderColor:'#E7EBF2'}, uploadEmptyIcon:{width:52,height:52,borderRadius:16,backgroundColor:'#F1F6FF',alignItems:'center',justifyContent:'center',marginBottom:12}, uploadEmptyIconText:{fontSize:24,color:'#1D4ED8',fontWeight:'700'}, uploadEmptyTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, uploadEmptyDesc:{fontSize:13,color:'#6B778C',textAlign:'center',lineHeight:19}, uploadFileRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, uploadFileIcon:{width:46,height:46,borderRadius:14,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center'}, uploadFileIconText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, uploadFileName:{fontSize:15,fontWeight:'700',color:'#24344A',lineHeight:21}, uploadFileMeta:{fontSize:12,color:'#6B778C',marginTop:4,fontWeight:'600'}, uploadRemoveBtn:{width:32,height:32,borderRadius:10,backgroundColor:'#FEE2E2',alignItems:'center',justifyContent:'center'}, uploadRemoveText:{fontSize:13,fontWeight:'800',color:'#DC2626'},
   reqRuleNum:{width:28,height:28,borderRadius:9,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center',marginTop:1}, reqRuleNumText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, certCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#F3E2CC',shadowColor:'#C2650A',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, certHeader:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10}, certIcon:{width:34,height:34,borderRadius:11,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, certIconText:{fontSize:17,fontWeight:'800',color:'#C2650A'}, certTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, certBody:{fontSize:14,color:'#4A5A72',lineHeight:21}, verifCheckboxDone:{backgroundColor:'#059669',borderColor:'#059669'},
   reqDocRow:{flexDirection:'row',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, reqDocBadge:{width:30,height:30,borderRadius:10,backgroundColor:'#F1F5F9',alignItems:'center',justifyContent:'center',marginTop:1}, reqDocBadgeDone:{backgroundColor:'#DCFCE7'}, reqDocBadgeMissing:{backgroundColor:'#FEE2E2'}, reqDocBadgeText:{fontSize:15,fontWeight:'800',color:'#94A3B8'}, reqDocBadgeTextDone:{color:'#047857'}, reqDocBadgeTextMissing:{color:'#DC2626'}, reqDocTitle:{fontSize:15,fontWeight:'800',color:'#24344A',marginBottom:4}, reqDocDesc:{fontSize:13,color:'#6B778C',lineHeight:19}, reqDocActions:{flexDirection:'row',gap:8,marginTop:10}, reqDocAction:{paddingVertical:7,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, reqDocActionText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, reqDocActionDone:{backgroundColor:'#DCFCE7',borderColor:'#86EFAC'}, reqDocActionTextDone:{color:'#047857'}, reqDocActionMissing:{backgroundColor:'#FEE2E2',borderColor:'#FCA5A5'}, reqDocActionTextMissing:{color:'#DC2626'}, reqDocsEmpty:{fontSize:14,color:'#6B778C',textAlign:'center',paddingVertical:20},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
