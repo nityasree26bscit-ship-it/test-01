@@ -28,6 +28,12 @@ const LANGUAGES = [
   { code: 'nl', name: 'Dutch', native: 'Nederlands', group: 'International' },
 ];
 
+const CATEGORIES = [
+  { id: 'birth', title: 'Birth Certificate', subtitle: 'Civil registration & birth records', icon: '✦', color: '#2563EB', tint: '#EFF6FF', docIds: ['birth'] },
+  { id: 'marriage', title: 'Marriage Certificate', subtitle: 'Marriage & relationship proof', icon: '♡', color: '#7C3AED', tint: '#F5F3FF', docIds: ['marriage'] },
+  { id: 'education', title: 'Educational Certificates', subtitle: 'Diplomas, degrees & transcripts', icon: '◆', color: '#B45309', tint: '#FFFBEB', docIds: ['diploma'] },
+];
+
 const DOCUMENTS = [
   { id: 'passport', title: 'Passport', subtitle: 'Identity & travel document', color: '#1D4ED8', tint: '#EFF6FF', items: ['Source document is clear and complete','Names match spelling on official ID','Dates follow target country format','Passport number transcribed accurately','Stamps and endorsements translated','Translator certification statement included'] },
   { id: 'birth', title: 'Birth Certificate', subtitle: 'Civil registration record', color: '#2563EB', tint: '#EFF6FF', items: ['Full legal name translated correctly','Place and date of birth verified','Parent names and details included','Registry/issue numbers captured','Official seals noted in translation','Formatting mirrors original structure'] },
@@ -46,10 +52,15 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(DOCUMENTS[0].id);
   const [checked, setChecked] = useState({});
+  const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
+  const [requiredDocId, setRequiredDocId] = useState('birth');
   const [languageCode, setLanguageCode] = useState('en');
   const [langGroup, setLangGroup] = useState('All');
   const [langQuery, setLangQuery] = useState('');
 
+  const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
+  const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
+  const requiredDoc = DOCUMENTS.find((d) => d.id === requiredDocId) || DOCUMENTS[1];
   const selectedLanguage = LANGUAGES.find((l) => l.code === languageCode) || LANGUAGES[12];
   const filteredLanguages = useMemo(() => {
     const q = langQuery.trim().toLowerCase();
@@ -74,6 +85,7 @@ export default function App() {
   const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
+  const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
 
   if (screen === 'welcome') {
     return (
@@ -150,6 +162,7 @@ export default function App() {
               </View>
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
+              <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
@@ -184,6 +197,42 @@ export default function App() {
                   </TouchableOpacity> ); })}
                 <View style={styles.noteBox}><Text style={styles.noteTitle}>Reviewer note</Text><Text style={styles.noteText}>Confirm the translated document reflects the original meaning, format, and official details before submission.</Text></View>
               </View>
+            </>
+          )}
+
+          {screen === 'categories' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Document Categories</Text>
+                <Text style={styles.dashWelcome}>Select your document</Text>
+                <Text style={styles.dashSub}>Pick a category and the required document to open its translation checklist.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Selected document</Text>
+                  <Text style={styles.langSelectedValue}>{requiredDoc.title}</Text>
+                </View>
+              </View>
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Categories</Text><Text style={styles.sectionHint}>{CATEGORIES.length} available</Text></View>
+              {CATEGORIES.map((cat) => { const active = cat.id === selectedCategory.id; return (
+                <TouchableOpacity key={cat.id} style={[styles.categoryCard, active && { borderColor: cat.color, backgroundColor: '#FFFFFF' }]} activeOpacity={0.9} onPress={() => chooseCategory(cat)}>
+                  <View style={[styles.categoryIcon, { backgroundColor: cat.tint }]}><Text style={[styles.categoryIconText, { color: cat.color }]}>{cat.icon}</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.categoryTitle}>{cat.title}</Text>
+                    <Text style={styles.categorySub}>{cat.subtitle}</Text>
+                  </View>
+                  <View style={[styles.categoryRadio, active && { borderColor: cat.color }]}>{active && <View style={[styles.categoryRadioDot, { backgroundColor: cat.color }]} />}</View>
+                </TouchableOpacity>
+              ); })}
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Required document</Text><Text style={styles.sectionHint}>{selectedCategory.title}</Text></View>
+              {categoryDocuments.map((doc) => { const active = doc.id === requiredDocId; return (
+                <TouchableOpacity key={doc.id} style={[styles.docOptionCard, active && { borderColor: selectedCategory.color, backgroundColor: '#F8FBFF' }]} activeOpacity={0.9} onPress={() => setRequiredDocId(doc.id)}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.categoryTitle}>{doc.title}</Text>
+                    <Text style={styles.categorySub}>{doc.subtitle} · {doc.items.length} checklist items</Text>
+                  </View>
+                  <View style={[styles.categoryRadio, active && { borderColor: selectedCategory.color }]}>{active && <View style={[styles.categoryRadioDot, { backgroundColor: selectedCategory.color }]} />}</View>
+                </TouchableOpacity>
+              ); })}
+              <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={() => openDocument(requiredDocId)}><Text style={styles.primaryBtnText}>Open Checklist</Text></TouchableOpacity>
             </>
           )}
 
@@ -264,6 +313,7 @@ export default function App() {
 
         <View style={styles.bottomNav}>
           <NavItem label="Home" icon="⌂" active={screen === 'home'} onPress={() => setScreen('home')} />
+          <NavItem label="Categories" icon="▦" active={screen === 'categories'} onPress={() => setScreen('categories')} />
           <NavItem label="Checklist" icon="✓" active={screen === 'checklist'} onPress={() => setScreen('checklist')} />
           <NavItem label="Documents" icon="▤" active={screen === 'documents'} onPress={() => setScreen('documents')} />
           <NavItem label="Profile" icon="●" active={screen === 'profile'} onPress={() => setScreen('profile')} />
@@ -312,6 +362,7 @@ const styles = StyleSheet.create({
   docListCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,flexDirection:'row',gap:14,alignItems:'flex-start'}, docListIcon:{width:48,height:48,borderRadius:14,alignItems:'center',justifyContent:'center'}, docListTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:2}, docListTitle:{fontSize:16,fontWeight:'800',color:'#17253A'}, docListPct:{fontSize:13,fontWeight:'800'}, docListSub:{fontSize:13,color:'#65758A',marginBottom:10}, miniTrack:{height:7,backgroundColor:'#EDF2F7',borderRadius:999,overflow:'hidden',marginBottom:8}, miniTrackFill:{height:'100%',borderRadius:999}, docListMeta:{fontSize:12,color:'#6B778C',fontWeight:'500'},
   profileCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:24,alignItems:'center',borderWidth:1,borderColor:'#E7EBF2',marginBottom:16}, profileAvatar:{width:76,height:76,borderRadius:26,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center',marginBottom:14}, profileAvatarText:{color:'#FFFFFF',fontSize:30,fontWeight:'800'}, profileName:{fontSize:24,fontWeight:'800',color:'#142033',marginBottom:4}, profileEmail:{fontSize:14,color:'#6B778C',marginBottom:14}, profileBadge:{backgroundColor:'#EDF4FF',paddingHorizontal:12,paddingVertical:8,borderRadius:999}, profileBadgeText:{color:'#1D4ED8',fontSize:12,fontWeight:'700'}, profileSection:{backgroundColor:'#FFFFFF',borderRadius:20,padding:18,borderWidth:1,borderColor:'#E7EBF2',marginBottom:16}, profileSectionTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:8}, profileRow:{flexDirection:'row',justifyContent:'space-between',gap:16,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F0F3F7'}, profileRowLabel:{fontSize:14,color:'#65758A'}, profileRowValue:{fontSize:14,color:'#16253B',fontWeight:'700',flex:1,textAlign:'right'}, logoutBtn:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#F1CACA',paddingVertical:15,borderRadius:14,alignItems:'center'}, logoutBtnText:{color:'#D14343',fontSize:15,fontWeight:'700'},
   bottomNav:{position:'absolute',left:0,right:0,bottom:0,backgroundColor:'#FFFFFF',borderTopWidth:1,borderTopColor:'#E6EBF2',flexDirection:'row',paddingHorizontal:10,paddingTop:10,paddingBottom:Platform.OS==='ios'?24:12}, navItem:{flex:1,alignItems:'center',justifyContent:'center'}, navIconWrap:{width:42,height:34,borderRadius:12,alignItems:'center',justifyContent:'center',marginBottom:4}, navIconWrapActive:{backgroundColor:'#EAF2FF'}, navIcon:{fontSize:18,color:'#7A879A',fontWeight:'700'}, navIconActive:{color:'#1D4ED8'}, navLabel:{fontSize:11,color:'#7A879A',fontWeight:'600'}, navLabelActive:{color:'#1D4ED8',fontWeight:'700'},
+  categoryCard:{backgroundColor:'#FBFCFE',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E6EBF2',marginBottom:12,flexDirection:'row',alignItems:'center',gap:14}, categoryIcon:{width:50,height:50,borderRadius:15,alignItems:'center',justifyContent:'center'}, categoryIconText:{fontSize:22,fontWeight:'800'}, categoryTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:4}, categorySub:{fontSize:13,color:'#65758A',lineHeight:19}, categoryRadio:{width:22,height:22,borderRadius:11,borderWidth:2,borderColor:'#C9D5E3',alignItems:'center',justifyContent:'center'}, categoryRadioDot:{width:10,height:10,borderRadius:5}, docOptionCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E6EBF2',marginBottom:12,flexDirection:'row',alignItems:'center',gap:12},
   langHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, langSelectedBar:{backgroundColor:'rgba(255,255,255,0.14)',borderRadius:16,padding:14,borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, langSelectedLabel:{color:'#BFDBFE',fontSize:11,fontWeight:'700',textTransform:'uppercase',letterSpacing:0.8,marginBottom:4}, langSelectedValue:{color:'#FFFFFF',fontSize:17,fontWeight:'800'},
   langTabs:{flexDirection:'row',gap:8,marginBottom:14}, langTab:{flex:1,paddingVertical:10,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0',alignItems:'center'}, langTabActive:{backgroundColor:'#EAF2FF',borderColor:'#1D4ED8'}, langTabText:{fontSize:13,fontWeight:'700',color:'#64748B'}, langTabTextActive:{color:'#1D4ED8'},
   langGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginBottom:18}, langCard:{width:'47%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',minHeight:104}, langCardActive:{borderColor:'#1D4ED8',backgroundColor:'#F5F9FF'}, langCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}, langNative:{fontSize:18,fontWeight:'700',color:'#16253B',flex:1}, langCheck:{width:22,height:22,borderRadius:11,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, langCheckText:{color:'#FFFFFF',fontSize:12,fontWeight:'800'}, langName:{fontSize:14,fontWeight:'800',color:'#24344A'}, langNameActive:{color:'#1D4ED8'}, langGroup:{fontSize:11,color:'#7A879A',marginTop:3,fontWeight:'600'},
