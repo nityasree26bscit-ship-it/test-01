@@ -264,6 +264,17 @@ export default function App() {
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
   const doneItems = DOCUMENTS.reduce((s, d) => s + d.items.filter((_, i) => checked[`${d.id}-${i}`]).length, 0);
   const progress = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
+  const remainingItems = totalItems - doneItems;
+  const progressTasks = DOCUMENTS.flatMap((doc) => doc.items.map((text, index) => ({
+    key: `${doc.id}-${index}`,
+    docId: doc.id,
+    index,
+    docTitle: doc.title,
+    title: text,
+    done: !!checked[`${doc.id}-${index}`],
+  })));
+  const completedProgressTasks = progressTasks.filter((task) => task.done);
+  const remainingProgressTasks = progressTasks.filter((task) => !task.done);
   const selectedDone = selected.items.filter((_, i) => checked[`${selected.id}-${i}`]).length;
   const firstName = (user?.name || 'Reviewer').split(' ')[0];
   const resetAuth = () => { setAuthError(''); setPassword(''); };
@@ -456,6 +467,7 @@ export default function App() {
               <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
               <ServiceCard icon="▲" iconBg="#FEF2F2" iconColor="#DC2626" title="Priority Checklist" desc={`Follow up in order — ${priorityCounts.High} high, ${priorityCounts.Medium} medium, ${priorityCounts.Low} low priority.`} onPress={() => setScreen('priorityChecklist')} />
+              <ServiceCard icon="◕" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Progress Tracking" desc={`${progress}% complete · ${doneItems} done, ${remainingItems} remaining.`} onPress={() => setScreen('progressTracking')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
@@ -820,6 +832,82 @@ export default function App() {
                 <Text style={styles.noteText}>Make sure each scan is clear and includes all pages. Tap ✕ beside a file to remove it from the list.</Text>
               </View>
               <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('requiredDocuments')}><Text style={styles.primaryBtnText}>Check Required Documents</Text></TouchableOpacity>
+            </>
+          )}
+
+          {screen === 'progressTracking' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Progress Tracking</Text>
+                <Text style={styles.dashWelcome}>{progress}% complete</Text>
+                <Text style={styles.dashSub}>{doneItems} of {totalItems} checklist tasks completed across {DOCUMENTS.length} document types.</Text>
+                <View style={[styles.reqDocsTrack, { backgroundColor: 'rgba(255,255,255,0.2)', marginTop: 0, marginBottom: 16 }]}>
+                  <View style={[styles.reqDocsTrackFill, { width: `${progress}%` }]} />
+                </View>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Current status</Text>
+                  <Text style={styles.langSelectedValue}>{remainingItems === 0 ? 'All checklist tasks completed' : `${remainingItems} task${remainingItems === 1 ? '' : 's'} remaining`}</Text>
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{doneItems}</Text><Text style={styles.reqDocsCountLabel}>Completed</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={[styles.reqDocsCountValue, { color: '#FDE68A' }]}>{remainingItems}</Text><Text style={styles.reqDocsCountLabel}>Remaining</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{progress}%</Text><Text style={styles.reqDocsCountLabel}>Progress</Text></View>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>By document</Text><Text style={styles.sectionHint}>Tap to open checklist</Text></View>
+              {DOCUMENTS.map((doc) => {
+                const docDone = doc.items.filter((_, i) => checked[`${doc.id}-${i}`]).length;
+                const pct = Math.round((docDone / doc.items.length) * 100);
+                return (
+                  <TouchableOpacity key={doc.id} style={styles.docListCard} activeOpacity={0.9} onPress={() => openDocument(doc.id)}>
+                    <View style={[styles.docListIcon, { backgroundColor: doc.tint }]}><View style={[styles.docDot, { backgroundColor: doc.color, width: 14, height: 14, borderRadius: 7 }]} /></View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.docListTop}><Text style={styles.docListTitle}>{doc.title}</Text><Text style={[styles.docListPct, { color: doc.color }]}>{pct}%</Text></View>
+                      <View style={styles.miniTrack}><View style={[styles.miniTrackFill, { width: `${pct}%`, backgroundColor: doc.color }]} /></View>
+                      <Text style={styles.docListMeta}>{docDone} of {doc.items.length} completed · {doc.items.length - docDone} remaining</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Completed tasks</Text><Text style={styles.sectionHint}>{completedProgressTasks.length} done</Text></View>
+              <View style={styles.checklistCard}>
+                {completedProgressTasks.length === 0 ? (
+                  <Text style={styles.reqDocsEmpty}>No tasks completed yet. Tap a remaining task to mark it done.</Text>
+                ) : completedProgressTasks.map((task, index) => (
+                  <View key={task.key} style={[styles.progTaskRow, index === completedProgressTasks.length - 1 && { borderBottomWidth: 0 }]}>
+                    <View style={styles.progTaskBadgeDone}><Text style={styles.progTaskBadgeTextDone}>✓</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.progTaskTitle}>{task.title}</Text>
+                      <Text style={styles.progTaskMeta}>{task.docTitle}</Text>
+                    </View>
+                    <TouchableOpacity activeOpacity={0.8} onPress={() => toggleItem(task.docId, task.index)} style={styles.progTaskBtn}><Text style={styles.progTaskBtnText}>Undo</Text></TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Remaining tasks</Text><Text style={styles.sectionHint}>{remainingProgressTasks.length} to do</Text></View>
+              <View style={styles.checklistCard}>
+                {remainingProgressTasks.length === 0 ? (
+                  <Text style={styles.reqDocsEmpty}>All checklist tasks are complete. Great work!</Text>
+                ) : remainingProgressTasks.map((task, index) => (
+                  <View key={task.key} style={[styles.progTaskRow, index === remainingProgressTasks.length - 1 && { borderBottomWidth: 0 }]}>
+                    <View style={styles.progTaskBadgeRemaining}><Text style={styles.progTaskBadgeTextRemaining}>○</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.progTaskTitle}>{task.title}</Text>
+                      <Text style={styles.progTaskMeta}>{task.docTitle}</Text>
+                    </View>
+                    <TouchableOpacity activeOpacity={0.8} onPress={() => toggleItem(task.docId, task.index)} style={styles.progTaskBtnDone}><Text style={styles.progTaskBtnTextDone}>✓ Done</Text></TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Keep your progress current</Text>
+                <Text style={styles.noteText}>Mark each task done as you verify it. Tap Undo on a completed task if you need to review it again. Progress is also shown on the main Checklist screen.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('checklist')}><Text style={styles.primaryBtnText}>Open Translation Checklist</Text></TouchableOpacity>
             </>
           )}
 
@@ -1209,5 +1297,6 @@ const styles = StyleSheet.create({
   missTabs:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}, missTab:{paddingVertical:9,paddingHorizontal:12,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0'}, missTabActive:{backgroundColor:'#FFF3E4',borderColor:'#C2650A'}, missTabText:{fontSize:12,fontWeight:'700',color:'#64748B'}, missTabTextActive:{color:'#C2650A'},
   missCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, missTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, missBadge:{width:42,height:42,borderRadius:13,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, missBadgeText:{fontSize:11,fontWeight:'800',color:'#C2650A'}, missSource:{fontSize:11,fontWeight:'700',color:'#C2650A',textTransform:'uppercase',letterSpacing:0.6,marginBottom:3}, missTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:21}, missStep:{backgroundColor:'#F8FAFD',borderRadius:14,padding:12,borderWidth:1,borderColor:'#EDF2F8',marginTop:12}, missStepLabel:{fontSize:11,fontWeight:'800',color:'#1D4ED8',textTransform:'uppercase',letterSpacing:0.6,marginBottom:4}, missStepText:{fontSize:13,color:'#4A5A72',lineHeight:19}, missActions:{flexDirection:'row',gap:10,marginTop:12}, missDoneBtn:{flex:1,backgroundColor:'#ECFDF5',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#A7F3D0'}, missDoneBtnText:{fontSize:13,fontWeight:'800',color:'#047857'}, missOpenBtn:{flex:1,backgroundColor:'#F8FAFD',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0'}, missOpenBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'},
   prioStartBtn:{alignSelf:'flex-start',marginTop:10,paddingVertical:8,paddingHorizontal:14,borderRadius:10,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#FECACA'}, prioStartBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, prioTabHigh:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5'}, prioTabTextHigh:{color:'#DC2626'}, prioTabMedium:{backgroundColor:'#FFF3E4',borderColor:'#FCD34D'}, prioTabTextMedium:{color:'#C2650A'}, prioTabLow:{backgroundColor:'#EAF2FF',borderColor:'#93B4F5'}, prioTabTextLow:{color:'#1D4ED8'}, prioGroupTitle:{flexDirection:'row',alignItems:'center',gap:8}, prioGroupDot:{width:10,height:10,borderRadius:5},
+  progTaskRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, progTaskBadgeDone:{width:30,height:30,borderRadius:10,backgroundColor:'#DCFCE7',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextDone:{fontSize:15,fontWeight:'800',color:'#047857'}, progTaskBadgeRemaining:{width:30,height:30,borderRadius:10,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextRemaining:{fontSize:15,fontWeight:'800',color:'#C2650A'}, progTaskTitle:{fontSize:14,fontWeight:'700',color:'#24344A',lineHeight:20}, progTaskMeta:{fontSize:12,color:'#6B778C',marginTop:3,fontWeight:'600'}, progTaskBtn:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, progTaskBtnText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, progTaskBtnDone:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#A7F3D0',backgroundColor:'#ECFDF5'}, progTaskBtnTextDone:{fontSize:12,fontWeight:'800',color:'#047857'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
