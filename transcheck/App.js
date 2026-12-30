@@ -42,6 +42,54 @@ const DOCUMENTS = [
   { id: 'immigration', title: 'Immigration Forms', subtitle: 'Public application documents', color: '#0F4CC9', tint: '#EFF6FF', items: ['Personal data matches source exactly','Official form titles translated','Checkboxes/stamps described clearly','Addresses and phone numbers preserved','No untranslated handwritten notes remain','Final review for completeness completed'] },
 ];
 
+const DOC_INFO = {
+  passport: {
+    purpose: 'A passport proves who you are and which country you belong to. It is used for travel, identity checks, and official applications.',
+    requirements: [
+      'Translate every page that has stamps, notes, or writing.',
+      'Keep names, numbers, and dates exactly as shown in the original.',
+      'Use the same spelling for names as in other official papers.',
+      'If there is a seal or stamp, mention it clearly in the translation.',
+    ],
+  },
+  birth: {
+    purpose: 'A birth certificate is an official record of a person\'s birth. It is used to prove identity, age, and family details.',
+    requirements: [
+      'Translate the full name, date of birth, and place of birth clearly.',
+      'Include parents\' names and any registration numbers.',
+      'Do not skip seals, stamps, or small notes from the office.',
+      'Keep the layout easy to read and close to the original.',
+    ],
+  },
+  marriage: {
+    purpose: 'A marriage certificate is an official proof that two people are legally married. It is often needed for visas, name changes, and family records.',
+    requirements: [
+      'Translate both names exactly as written in the original.',
+      'Include the date, place, and registration details of the marriage.',
+      'Translate the names of witnesses or the officiant if they appear.',
+      'Make sure any stamps or notes are also explained in the translation.',
+    ],
+  },
+  diploma: {
+    purpose: 'A diploma or transcript shows your education, grades, and qualifications. It is used for jobs, admissions, and visa or licensing applications.',
+    requirements: [
+      'Translate the school name, degree name, and course titles accurately.',
+      'Keep grades, dates, and honors exactly as they appear.',
+      'Explain grading terms or scales if they may be unclear.',
+      'Include all pages, including the back side if it has information.',
+    ],
+  },
+  immigration: {
+    purpose: 'Immigration forms are official papers used for visa, residency, or citizenship requests. They help authorities understand your personal and legal details.',
+    requirements: [
+      'Copy all names, addresses, and numbers exactly as in the original.',
+      'Translate form titles, questions, and official labels clearly.',
+      'Describe stamps, checkmarks, and handwritten notes.',
+      'Check that nothing is left untranslated before submitting.',
+    ],
+  },
+};
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -187,6 +235,25 @@ export default function App() {
                     {active && <View style={[styles.activeBar, { backgroundColor: doc.color }]} />}
                   </TouchableOpacity> ); })}
               </ScrollView>
+              <View style={styles.infoCard}>
+                <View style={styles.infoHeader}>
+                  <View style={[styles.infoIcon, { backgroundColor: selected.tint }]}><Text style={styles.infoIconText}>i</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.infoLabel}>Document information</Text>
+                    <Text style={styles.infoTitle}>{selected.title}</Text>
+                  </View>
+                </View>
+                <Text style={styles.infoPurpose}>{(DOC_INFO[selected.id] || {}).purpose}</Text>
+                <View style={styles.infoDivider} />
+                <Text style={styles.infoReqTitle}>Basic translation requirements</Text>
+                {((DOC_INFO[selected.id] || {}).requirements || []).map((req, i) => (
+                  <View key={i} style={styles.reqRow}>
+                    <View style={[styles.reqBullet, { backgroundColor: selected.color }]} />
+                    <Text style={styles.reqText}>{req}</Text>
+                  </View>
+                ))}
+              </View>
+
               <View style={styles.checklistCard}>
                 <View style={styles.checklistHeader}><View style={{ flex: 1 }}><Text style={styles.checklistLabel}>Checklist</Text><Text style={styles.checklistTitle}>{selected.title}</Text><Text style={styles.checklistSub}>{selected.subtitle}</Text></View><View style={[styles.countPill, { backgroundColor: selected.tint }]}><Text style={[styles.countPillText, { color: selected.color }]}>{selectedDone}/{selected.items.length}</Text></View></View>
                 <View style={styles.divider} />
@@ -358,6 +425,7 @@ const styles = StyleSheet.create({
   heroCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,marginBottom:22,borderWidth:1,borderColor:'#E7EBF2',shadowColor:'#1A2B4C',shadowOpacity:0.06,shadowRadius:16,shadowOffset:{width:0,height:8},elevation:2}, heroTop:{flexDirection:'row',alignItems:'center',gap:16}, heroLabel:{fontSize:12,fontWeight:'700',color:'#1D4ED8',textTransform:'uppercase',letterSpacing:0.8,marginBottom:6}, heroTitle:{fontSize:30,fontWeight:'800',color:'#142033',marginBottom:6,letterSpacing:-0.5}, heroSub:{fontSize:14,color:'#5F6C80',lineHeight:20,paddingRight:8}, progressRing:{width:72,height:72,borderRadius:36,backgroundColor:'#F1F6FF',borderWidth:6,borderColor:'#CFE0FF',alignItems:'center',justifyContent:'center'}, progressRingText:{fontSize:16,fontWeight:'800',color:'#1D4ED8'}, track:{height:10,backgroundColor:'#EDF1F6',borderRadius:999,marginTop:18,overflow:'hidden'}, trackFill:{height:'100%',backgroundColor:'#2F6BFF',borderRadius:999}, heroStats:{flexDirection:'row',marginTop:18,gap:10},
   stat:{flex:1,backgroundColor:'#F8FAFC',borderRadius:14,paddingVertical:12,paddingHorizontal:10,alignItems:'center',borderWidth:1,borderColor:'#EEF2F7'}, statValue:{fontSize:20,fontWeight:'800',color:'#142033'}, statLabel:{fontSize:12,color:'#6B778C',marginTop:4,fontWeight:'600'},
   search:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0',borderRadius:14,paddingHorizontal:16,paddingVertical:Platform.OS==='ios'?14:12,fontSize:14,color:'#142033',marginBottom:14}, docRow:{paddingBottom:6,gap:12}, docCard:{width:150,backgroundColor:'#FBFCFE',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',marginRight:12,minHeight:118}, docIcon:{width:38,height:38,borderRadius:12,alignItems:'center',justifyContent:'center',marginBottom:14}, docDot:{width:12,height:12,borderRadius:6}, docTitle:{fontSize:15,fontWeight:'700',color:'#1C2A3A',marginBottom:4}, docMeta:{fontSize:12,color:'#6B778C',fontWeight:'500'}, activeBar:{position:'absolute',bottom:10,left:14,right:14,height:3,borderRadius:999},
+  infoCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,marginTop:16,borderWidth:1,borderColor:'#E7EBF2',shadowColor:'#1A2B4C',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, infoHeader:{flexDirection:'row',alignItems:'center',gap:12,marginBottom:12}, infoIcon:{width:38,height:38,borderRadius:12,alignItems:'center',justifyContent:'center'}, infoIconText:{fontSize:18,fontWeight:'800',color:'#1D4ED8',fontStyle:'italic'}, infoLabel:{fontSize:12,fontWeight:'700',color:'#6B778C',textTransform:'uppercase',letterSpacing:0.8,marginBottom:2}, infoTitle:{fontSize:20,fontWeight:'800',color:'#142033'}, infoPurpose:{fontSize:14,color:'#4A5A72',lineHeight:22}, infoDivider:{height:1,backgroundColor:'#EDF1F5',marginVertical:14}, infoReqTitle:{fontSize:14,fontWeight:'800',color:'#1B355D',marginBottom:10}, reqRow:{flexDirection:'row',alignItems:'flex-start',gap:10,marginBottom:10}, reqBullet:{width:7,height:7,borderRadius:4,marginTop:7}, reqText:{flex:1,fontSize:14,color:'#3E4F66',lineHeight:21},
   checklistCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,marginTop:16,borderWidth:1,borderColor:'#E7EBF2',shadowColor:'#1A2B4C',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, checklistHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',gap:12}, checklistLabel:{fontSize:12,fontWeight:'700',color:'#6B778C',textTransform:'uppercase',letterSpacing:0.8,marginBottom:4}, checklistTitle:{fontSize:24,fontWeight:'800',color:'#142033',marginBottom:4}, checklistSub:{fontSize:14,color:'#5F6C80'}, countPill:{paddingHorizontal:12,paddingVertical:8,borderRadius:999}, countPillText:{fontSize:13,fontWeight:'800'}, divider:{height:1,backgroundColor:'#EDF1F5',marginVertical:16}, itemRow:{flexDirection:'row',alignItems:'flex-start',paddingVertical:12,gap:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, checkbox:{width:24,height:24,borderRadius:8,borderWidth:2,borderColor:'#C9D5E3',backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center',marginTop:1}, checkmark:{color:'#FFFFFF',fontSize:14,fontWeight:'800',lineHeight:16}, itemText:{fontSize:15,color:'#24344A',lineHeight:22,flex:1}, itemTextDone:{color:'#7A8699',textDecorationLine:'line-through'}, noteBox:{marginTop:18,backgroundColor:'#F7FAFC',borderRadius:16,padding:14,borderWidth:1,borderColor:'#EDF2F7'}, noteTitle:{fontSize:13,fontWeight:'700',color:'#334155',marginBottom:4}, noteText:{fontSize:13,color:'#64748B',lineHeight:19},
   docListCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,flexDirection:'row',gap:14,alignItems:'flex-start'}, docListIcon:{width:48,height:48,borderRadius:14,alignItems:'center',justifyContent:'center'}, docListTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:2}, docListTitle:{fontSize:16,fontWeight:'800',color:'#17253A'}, docListPct:{fontSize:13,fontWeight:'800'}, docListSub:{fontSize:13,color:'#65758A',marginBottom:10}, miniTrack:{height:7,backgroundColor:'#EDF2F7',borderRadius:999,overflow:'hidden',marginBottom:8}, miniTrackFill:{height:'100%',borderRadius:999}, docListMeta:{fontSize:12,color:'#6B778C',fontWeight:'500'},
   profileCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:24,alignItems:'center',borderWidth:1,borderColor:'#E7EBF2',marginBottom:16}, profileAvatar:{width:76,height:76,borderRadius:26,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center',marginBottom:14}, profileAvatarText:{color:'#FFFFFF',fontSize:30,fontWeight:'800'}, profileName:{fontSize:24,fontWeight:'800',color:'#142033',marginBottom:4}, profileEmail:{fontSize:14,color:'#6B778C',marginBottom:14}, profileBadge:{backgroundColor:'#EDF4FF',paddingHorizontal:12,paddingVertical:8,borderRadius:999}, profileBadgeText:{color:'#1D4ED8',fontSize:12,fontWeight:'700'}, profileSection:{backgroundColor:'#FFFFFF',borderRadius:20,padding:18,borderWidth:1,borderColor:'#E7EBF2',marginBottom:16}, profileSectionTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:8}, profileRow:{flexDirection:'row',justifyContent:'space-between',gap:16,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F0F3F7'}, profileRowLabel:{fontSize:14,color:'#65758A'}, profileRowValue:{fontSize:14,color:'#16253B',fontWeight:'700',flex:1,textAlign:'right'}, logoutBtn:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#F1CACA',paddingVertical:15,borderRadius:14,alignItems:'center'}, logoutBtnText:{color:'#D14343',fontSize:15,fontWeight:'700'},
