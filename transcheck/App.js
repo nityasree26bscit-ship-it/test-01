@@ -16,8 +16,8 @@ const DOCUMENTS = [
     id: 'passport',
     title: 'Passport',
     subtitle: 'Identity & travel document',
-    color: '#0F766E',
-    tint: '#ECFEFF',
+    color: '#1D4ED8',
+    tint: '#EFF6FF',
     items: [
       'Source document is clear and complete',
       'Names match spelling on official ID',
@@ -31,7 +31,7 @@ const DOCUMENTS = [
     id: 'birth',
     title: 'Birth Certificate',
     subtitle: 'Civil registration record',
-    color: '#1D4ED8',
+    color: '#2563EB',
     tint: '#EFF6FF',
     items: [
       'Full legal name translated correctly',
@@ -46,8 +46,8 @@ const DOCUMENTS = [
     id: 'marriage',
     title: 'Marriage Certificate',
     subtitle: 'Legal relationship proof',
-    color: '#7C3AED',
-    tint: '#F5F3FF',
+    color: '#3B82F6',
+    tint: '#EFF6FF',
     items: [
       'Both parties’ names fully translated',
       'Date and place of marriage confirmed',
@@ -61,8 +61,8 @@ const DOCUMENTS = [
     id: 'diploma',
     title: 'Diploma / Transcript',
     subtitle: 'Academic credentials',
-    color: '#B45309',
-    tint: '#FFFBEB',
+    color: '#1E40AF',
+    tint: '#EFF6FF',
     items: [
       'Institution name translated accurately',
       'Degree title and major verified',
@@ -76,8 +76,8 @@ const DOCUMENTS = [
     id: 'immigration',
     title: 'Immigration Forms',
     subtitle: 'Public application documents',
-    color: '#BE123C',
-    tint: '#FFF1F2',
+    color: '#0F4CC9',
+    tint: '#EFF6FF',
     items: [
       'Personal data matches source exactly',
       'Official form titles translated',
@@ -89,9 +89,8 @@ const DOCUMENTS = [
   },
 ];
 
-const STORAGE_KEY = 'transcheck-state';
-
 export default function App() {
+  const [showWelcome, setShowWelcome] = useState(true);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(DOCUMENTS[0].id);
   const [checked, setChecked] = useState({});
@@ -119,8 +118,56 @@ export default function App() {
     return sum + d.items.filter((_, i) => checked[${d.id}-]).length;
   }, 0);
   const progress = totalItems ? Math.round((doneItems / totalItems) * 100) : 0;
-
   const selectedDone = selected.items.filter((_, i) => checked[${selected.id}-]).length;
+
+  if (showWelcome) {
+    return (
+      <SafeAreaView style={styles.welcomeSafe}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F4F8FF" />
+        <View style={styles.welcomePage}>
+          <View style={styles.welcomeTop}>
+            <View style={styles.welcomeBadge}>
+              <Text style={styles.welcomeBadgeText}>Trusted document review</Text>
+            </View>
+          </View>
+
+          <View style={styles.welcomeHero}>
+            <View style={styles.logoWrap}>
+              <View style={styles.logoOuter}>
+                <View style={styles.logoInner}>
+                  <Text style={styles.logoText}>TC</Text>
+                </View>
+              </View>
+            </View>
+            <Text style={styles.welcomeName}>TransCheck</Text>
+            <Text style={styles.welcomeIntro}>
+              Your simple checklist companion for accurate public document translations.
+            </Text>
+            <Text style={styles.welcomeSub}>
+              Review passports, certificates, and official forms with confidence before submission.
+            </Text>
+
+            <View style={styles.featureList}>
+              <Feature text="Clear checklists for common public documents" />
+              <Feature text="Track progress and avoid missed details" />
+              <Feature text="Professional, easy-to-use review flow" />
+            </View>
+          </View>
+
+          <View style={styles.welcomeBottom}>
+            <TouchableOpacity
+              style={styles.getStartedBtn}
+              activeOpacity={0.9}
+              onPress={() => setShowWelcome(false)}
+            >
+              <Text style={styles.getStartedText}>Get Started</Text>
+            </TouchableOpacity>
+            <Text style={styles.welcomeFoot}>Accurate. Simple. Professional.</Text>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -256,6 +303,17 @@ export default function App() {
   );
 }
 
+function Feature({ text }) {
+  return (
+    <View style={styles.featureRow}>
+      <View style={styles.featureIcon}>
+        <Text style={styles.featureIconText}>✓</Text>
+      </View>
+      <Text style={styles.featureText}>{text}</Text>
+    </View>
+  );
+}
+
 function Stat({ label, value }) {
   return (
     <View style={styles.stat}>
@@ -274,6 +332,158 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 32,
   },
+  welcomeSafe: {
+    flex: 1,
+    backgroundColor: '#F4F8FF',
+  },
+  welcomePage: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 28,
+    justifyContent: 'space-between',
+    backgroundColor: '#F4F8FF',
+  },
+  welcomeTop: {
+    alignItems: 'flex-start',
+  },
+  welcomeBadge: {
+    backgroundColor: '#EAF2FF',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#D6E6FF',
+  },
+  welcomeBadgeText: {
+    color: '#1D4ED8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  welcomeHero: {
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  logoWrap: {
+    marginBottom: 28,
+  },
+  logoOuter: {
+    width: 120,
+    height: 120,
+    borderRadius: 36,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+    borderWidth: 1,
+    borderColor: '#E3ECFB',
+  },
+  logoInner: {
+    width: 84,
+    height: 84,
+    borderRadius: 26,
+    backgroundColor: '#1D4ED8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: {
+    color: '#FFFFFF',
+    fontSize: 34,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  welcomeName: {
+    fontSize: 42,
+    fontWeight: '800',
+    color: '#102A56',
+    letterSpacing: -1,
+    marginBottom: 14,
+    textAlign: 'center',
+  },
+  welcomeIntro: {
+    fontSize: 18,
+    lineHeight: 28,
+    color: '#27406A',
+    textAlign: 'center',
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  welcomeSub: {
+    fontSize: 15,
+    lineHeight: 24,
+    color: '#5E6F8D',
+    textAlign: 'center',
+    marginBottom: 28,
+    maxWidth: 320,
+  },
+  featureList: {
+    width: '100%',
+    gap: 14,
+    marginTop: 4,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E6EDF8',
+  },
+  featureIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: '#EAF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  featureIconText: {
+    color: '#1D4ED8',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  featureText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#334A70',
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  welcomeBottom: {
+    paddingTop: 24,
+  },
+  getStartedBtn: {
+    backgroundColor: '#1D4ED8',
+    paddingVertical: 17,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  getStartedText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  welcomeFoot: {
+    marginTop: 16,
+    textAlign: 'center',
+    color: '#6B7C99',
+    fontSize: 13,
+    fontWeight: '500',
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -291,14 +501,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#1D4ED8',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F766E',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
   },
   logoMarkText: {
     color: '#FFFFFF',
@@ -317,15 +522,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   badge: {
-    backgroundColor: '#EAF7F5',
+    backgroundColor: '#EDF4FF',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#CFEAE6',
+    borderColor: '#D7E6FF',
   },
   badgeText: {
-    color: '#0F766E',
+    color: '#1D4ED8',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -350,7 +555,7 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#1D4ED8',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: 6,
@@ -372,16 +577,16 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#F0FAF8',
+    backgroundColor: '#F1F6FF',
     borderWidth: 6,
-    borderColor: '#BFE3DC',
+    borderColor: '#CFE0FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   progressRingText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F766E',
+    color: '#1D4ED8',
   },
   track: {
     height: 10,
@@ -392,7 +597,7 @@ const styles = StyleSheet.create({
   },
   trackFill: {
     height: '100%',
-    backgroundColor: '#14A394',
+    backgroundColor: '#2F6BFF',
     borderRadius: 999,
   },
   heroStats: {
