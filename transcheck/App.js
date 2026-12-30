@@ -90,6 +90,15 @@ const DOC_INFO = {
   },
 };
 
+const ELIGIBILITY_ITEMS = [
+  { id: 'original', title: 'Original or clear copy available', desc: 'You have the original document or a clear, official copy.' },
+  { id: 'legible', title: 'Document is clear and readable', desc: 'Names, dates, stamps, and text can be read easily.' },
+  { id: 'supported', title: 'Supported public document', desc: 'It is a passport, birth/marriage certificate, diploma/transcript, or immigration form.' },
+  { id: 'complete', title: 'All pages included', desc: 'Every page is included, including the back side if it has details.' },
+  { id: 'language', title: 'Target language selected', desc: 'You know the language the document needs to be translated into.' },
+  { id: 'purpose', title: 'Purpose of translation known', desc: 'You know where the translation will be used (visa, school, job, or records).' },
+];
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -105,6 +114,7 @@ export default function App() {
   const [languageCode, setLanguageCode] = useState('en');
   const [langGroup, setLangGroup] = useState('All');
   const [langQuery, setLangQuery] = useState('');
+  const [eligibility, setEligibility] = useState({});
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -134,6 +144,9 @@ export default function App() {
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
+  const toggleEligibility = (id) => { setEligibility((p) => ({ ...p, [id]: !p[id] })); };
+  const eligibilityDone = ELIGIBILITY_ITEMS.filter((i) => eligibility[i.id]).length;
+  const eligibilityReady = eligibilityDone === ELIGIBILITY_ITEMS.length;
 
   if (screen === 'welcome') {
     return (
@@ -212,6 +225,7 @@ export default function App() {
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
+              <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
@@ -319,6 +333,53 @@ export default function App() {
             </>
           )}
 
+          {screen === 'eligibility' && (
+            <>
+              <View style={styles.eligHero}>
+                <Text style={styles.dashEyebrow}>Eligibility Check</Text>
+                <Text style={styles.dashWelcome}>Are you ready?</Text>
+                <Text style={styles.dashSub}>Check these basic requirements to see if your document is ready for translation service.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Status</Text>
+                  <Text style={styles.langSelectedValue}>{eligibilityReady ? 'Eligible for translation service' : `${eligibilityDone} of ${ELIGIBILITY_ITEMS.length} requirements met`}</Text>
+                </View>
+              </View>
+
+              <View style={styles.eligStatusCard}>
+                <View style={[styles.eligStatusIcon, { backgroundColor: eligibilityReady ? '#DCFCE7' : '#FEF3C7' }]}>
+                  <Text style={[styles.eligStatusIconText, { color: eligibilityReady ? '#047857' : '#B45309' }]}>{eligibilityReady ? '✓' : '!'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.eligStatusTitle}>{eligibilityReady ? 'You are eligible' : 'Not ready yet'}</Text>
+                  <Text style={styles.eligStatusDesc}>{eligibilityReady ? 'Your document meets the basic requirements. You can continue to choose a document and start the checklist.' : 'Complete the requirements below. This helps avoid delays in your translation.'}</Text>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Basic eligibility requirements</Text><Text style={styles.sectionHint}>{eligibilityDone}/{ELIGIBILITY_ITEMS.length} met</Text></View>
+              <View style={styles.checklistCard}>
+                {ELIGIBILITY_ITEMS.map((item, index) => {
+                  const isDone = !!eligibility[item.id];
+                  return (
+                    <TouchableOpacity key={item.id} style={[styles.itemRow, index === ELIGIBILITY_ITEMS.length - 1 && { borderBottomWidth: 0 }]} activeOpacity={0.8} onPress={() => toggleEligibility(item.id)}>
+                      <View style={[styles.checkbox, isDone && { backgroundColor: '#059669', borderColor: '#059669' }]}>{isDone && <Text style={styles.checkmark}>✓</Text>}</View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.eligItemTitle, isDone && styles.itemTextDone]}>{item.title}</Text>
+                        <Text style={styles.eligItemDesc}>{item.desc}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Good to know</Text>
+                <Text style={styles.noteText}>These are basic checks only. The final requirements may depend on the office or country where you submit the translation.</Text>
+              </View>
+
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('documents')}><Text style={styles.primaryBtnText}>Browse Documents</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'language' && (
             <>
               <View style={styles.langHero}>
@@ -327,8 +388,9 @@ export default function App() {
                 <Text style={styles.dashSub}>Choose a language from commonly used Indian and international options.</Text>
                 <View style={styles.langSelectedBar}>
                   <Text style={styles.langSelectedLabel}>Currently selected</Text>
-                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} · {selectedLanguage.native}</Text>
+                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} A� {selectedLanguage.native}</Text>
                 </View>
+              </View>
               </View>
               <TextInput value={langQuery} onChangeText={setLangQuery} placeholder="Search language..." placeholderTextColor="#8A94A6" style={styles.search} />
               <View style={styles.langTabs}>
@@ -379,11 +441,11 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.bottomNav}>
-          <NavItem label="Home" icon="⌂" active={screen === 'home'} onPress={() => setScreen('home')} />
-          <NavItem label="Categories" icon="▦" active={screen === 'categories'} onPress={() => setScreen('categories')} />
-          <NavItem label="Checklist" icon="✓" active={screen === 'checklist'} onPress={() => setScreen('checklist')} />
-          <NavItem label="Documents" icon="▤" active={screen === 'documents'} onPress={() => setScreen('documents')} />
-          <NavItem label="Profile" icon="●" active={screen === 'profile'} onPress={() => setScreen('profile')} />
+          <NavItem label="Home" icon="�O," active={screen === 'home'} onPress={() => setScreen('home')} />
+          <NavItem label="Eligibility" icon="✓" active={screen === 'eligibility'} onPress={() => setScreen('eligibility')} />
+          <NavItem label="Checklist" icon="�o"" active={screen === 'checklist'} onPress={() => setScreen('checklist')} />
+          <NavItem label="Documents" icon="�-" active={screen === 'documents'} onPress={() => setScreen('documents')} />
+          <NavItem label="Profile" icon="�-?" active={screen === 'profile'} onPress={() => setScreen('profile')} />
         </View>
       </View>
     </SafeAreaView>
@@ -434,5 +496,6 @@ const styles = StyleSheet.create({
   langHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, langSelectedBar:{backgroundColor:'rgba(255,255,255,0.14)',borderRadius:16,padding:14,borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, langSelectedLabel:{color:'#BFDBFE',fontSize:11,fontWeight:'700',textTransform:'uppercase',letterSpacing:0.8,marginBottom:4}, langSelectedValue:{color:'#FFFFFF',fontSize:17,fontWeight:'800'},
   langTabs:{flexDirection:'row',gap:8,marginBottom:14}, langTab:{flex:1,paddingVertical:10,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0',alignItems:'center'}, langTabActive:{backgroundColor:'#EAF2FF',borderColor:'#1D4ED8'}, langTabText:{fontSize:13,fontWeight:'700',color:'#64748B'}, langTabTextActive:{color:'#1D4ED8'},
   langGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginBottom:18}, langCard:{width:'47%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',minHeight:104}, langCardActive:{borderColor:'#1D4ED8',backgroundColor:'#F5F9FF'}, langCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}, langNative:{fontSize:18,fontWeight:'700',color:'#16253B',flex:1}, langCheck:{width:22,height:22,borderRadius:11,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, langCheckText:{color:'#FFFFFF',fontSize:12,fontWeight:'800'}, langName:{fontSize:14,fontWeight:'800',color:'#24344A'}, langNameActive:{color:'#1D4ED8'}, langGroup:{fontSize:11,color:'#7A879A',marginTop:3,fontWeight:'600'},
+  eligHero:{backgroundColor:'#047857',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#047857',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, eligStatusCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:18,flexDirection:'row',gap:14,alignItems:'flex-start'}, eligStatusIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, eligStatusIconText:{fontSize:20,fontWeight:'800'}, eligStatusTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:4}, eligStatusDesc:{fontSize:13,color:'#5E6F8D',lineHeight:20}, eligItemTitle:{fontSize:15,fontWeight:'700',color:'#24344A',marginBottom:3}, eligItemDesc:{fontSize:13,color:'#6B778C',lineHeight:19},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
