@@ -185,6 +185,25 @@ const ASSESSMENT_SECTIONS = [
   },
 ];
 
+const PRIORITY_META = {
+  High: { order: 0, label: 'High priority', hint: 'Complete these first', color: '#DC2626', tint: '#FEE2E2', badge: 'HIGH' },
+  Medium: { order: 1, label: 'Medium priority', hint: 'Finish next', color: '#C2650A', tint: '#FFF3E4', badge: 'MED' },
+  Low: { order: 2, label: 'Low priority', hint: 'Finish when ready', color: '#1D4ED8', tint: '#EAF2FF', badge: 'LOW' },
+};
+
+const getActionPriority = (action) => {
+  const text = (action.title || '').toLowerCase();
+  if (action.kind === 'required') {
+    return ['passport', 'birth', 'certification'].includes(action.id) ? 'High' : ['education', 'immigration', 'marriage', 'address'].includes(action.id) ? 'Medium' : 'Low';
+  }
+  if (action.kind === 'eligibility') {
+    return ['original', 'legible', 'supported', 'complete'].includes(action.id) ? 'High' : 'Medium';
+  }
+  if (text.includes('certif') || text.includes('signature') || text.includes('name') || text.includes('number') || text.includes('date') || text.includes('passport') || text.includes('exact') || text.includes('personal data')) return 'High';
+  if (text.includes('seal') || text.includes('stamp') || text.includes('page') || text.includes('layout') || text.includes('format') || text.includes('note') || text.includes('handwritten') || text.includes('address') || text.includes('phone') || text.includes('witness') || text.includes('authority') || text.includes('grading') || text.includes('translat')) return 'Medium';
+  return 'Low';
+};
+
 const getMissingActionInstruction = (title) => {
   const t = (title || '').toLowerCase();
   if (t.includes('name')) return 'Compare each name letter by letter with the official ID and keep the same spelling everywhere.';
@@ -224,6 +243,7 @@ export default function App() {
   const [assessmentAnswers, setAssessmentAnswers] = useState({});
   const [assessmentTab, setAssessmentTab] = useState('requirements');
   const [missingFilter, setMissingFilter] = useState('All');
+  const [priorityFilter, setPriorityFilter] = useState('All');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -249,7 +269,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -329,13 +349,23 @@ export default function App() {
     instruction: `${doc.desc} Collect it, then tap Completed in Required Documents.`,
     screen: 'requiredDocuments',
   }));
-  const missingActions = [...missingChecklistActions, ...missingEligibilityActions, ...missingRequiredDocActions];
+  const missingActions = [...missingChecklistActions, ...missingEligibilityActions, ...missingRequiredDocActions]
+    .map((action) => ({ ...action, priority: getActionPriority(action) }))
+    .sort((a, b) => PRIORITY_META[a.priority].order - PRIORITY_META[b.priority].order);
   const filteredMissingActions = missingFilter === 'All' ? missingActions : missingActions.filter((action) => action.group === missingFilter);
+  const filteredPriorityActions = priorityFilter === 'All' ? missingActions : missingActions.filter((action) => action.priority === priorityFilter);
+  const priorityCounts = {
+    High: missingActions.filter((a) => a.priority === 'High').length,
+    Medium: missingActions.filter((a) => a.priority === 'Medium').length,
+    Low: missingActions.filter((a) => a.priority === 'Low').length,
+  };
+  const nextPriorityAction = missingActions[0];
   const resolveMissingAction = (action) => {
     if (action.kind === 'checklist') toggleItem(action.docId, action.index);
     if (action.kind === 'eligibility') toggleEligibility(action.id);
     if (action.kind === 'required') setRequiredDocStatus(action.id, 'completed');
   };
+  const openMissingAction = (action) => { if (action.kind === 'checklist') setSelectedId(action.docId); setScreen(action.screen); };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
@@ -425,6 +455,7 @@ export default function App() {
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
               <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
+              <ServiceCard icon="▲" iconBg="#FEF2F2" iconColor="#DC2626" title="Priority Checklist" desc={`Follow up in order — ${priorityCounts.High} high, ${priorityCounts.Medium} medium, ${priorityCounts.Low} low priority.`} onPress={() => setScreen('priorityChecklist')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
@@ -792,6 +823,77 @@ export default function App() {
             </>
           )}
 
+          {screen === 'priorityChecklist' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Priority Checklist</Text>
+                <Text style={styles.dashWelcome}>What to do first</Text>
+                <Text style={styles.dashSub}>Pending actions are ranked high, medium, and low so you can complete the most important requirements first.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Next up</Text>
+                  <Text style={styles.langSelectedValue} numberOfLines={2}>{nextPriorityAction ? `${PRIORITY_META[nextPriorityAction.priority].label}: ${nextPriorityAction.title}` : 'Nothing pending — all caught up'}</Text>
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  {['High', 'Medium', 'Low'].map((level) => (
+                    <TouchableOpacity key={level} activeOpacity={0.8} onPress={() => setPriorityFilter(level)} style={styles.reqDocsCountBox}>
+                      <Text style={[styles.reqDocsCountValue, { color: level === 'High' ? '#FCA5A5' : level === 'Medium' ? '#FDE68A' : '#FFFFFF' }]}>{priorityCounts[level]}</Text>
+                      <Text style={styles.reqDocsCountLabel}>{level}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={[styles.eligStatusCard, nextPriorityAction && priorityCounts.High > 0 ? { borderColor: '#FECACA', backgroundColor: '#FEF2F2' } : missingActions.length === 0 && { borderColor: '#BBF7D0', backgroundColor: '#F0FDF4' }]}>
+                <View style={[styles.eligStatusIcon, { backgroundColor: missingActions.length === 0 ? '#DCFCE7' : priorityCounts.High > 0 ? '#FEE2E2' : '#FFF3E4' }]}>
+                  <Text style={[styles.eligStatusIconText, { color: missingActions.length === 0 ? '#047857' : priorityCounts.High > 0 ? '#DC2626' : '#C2650A' }]}>{missingActions.length === 0 ? '✓' : '▲'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.eligStatusTitle}>{missingActions.length === 0 ? 'All caught up' : priorityCounts.High > 0 ? 'Start with high priority' : 'No high-priority actions left'}</Text>
+                  <Text style={styles.eligStatusDesc}>{missingActions.length === 0 ? 'Every requirement is complete. You can review your assessment summary.' : priorityCounts.High > 0 ? `Complete ${priorityCounts.High} high-priority action${priorityCounts.High === 1 ? '' : 's'} first, then move to medium and low.` : 'Only medium and low follow-up items remain.'}</Text>
+                  {nextPriorityAction && <TouchableOpacity activeOpacity={0.8} onPress={() => openMissingAction(nextPriorityAction)} style={styles.prioStartBtn}><Text style={styles.prioStartBtnText}>Open First Action ›</Text></TouchableOpacity>}
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Follow-up order</Text><Text style={styles.sectionHint}>{missingActions.length} pending</Text></View>
+              <View style={styles.missTabs}>
+                {['All', 'High', 'Medium', 'Low'].map((level) => (
+                  <TouchableOpacity key={level} style={[styles.missTab, priorityFilter === level && (level === 'High' ? styles.prioTabHigh : level === 'Medium' ? styles.prioTabMedium : level === 'Low' ? styles.prioTabLow : styles.missTabActive)]} onPress={() => setPriorityFilter(level)}>
+                    <Text style={[styles.missTabText, priorityFilter === level && (level === 'High' ? styles.prioTabTextHigh : level === 'Medium' ? styles.prioTabTextMedium : level === 'Low' ? styles.prioTabTextLow : styles.missTabTextActive)]}>{level} ({level === 'All' ? missingActions.length : priorityCounts[level]})</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {filteredPriorityActions.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>✓</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No actions in this priority</Text>
+                  <Text style={styles.uploadEmptyDesc}>{missingActions.length === 0 ? 'All checklist, eligibility, and document requirements are complete.' : 'Choose another priority or view all pending actions.'}</Text>
+                </View>
+              ) : ['High', 'Medium', 'Low'].filter((level) => priorityFilter === 'All' || priorityFilter === level).map((level) => {
+                const groupActions = filteredPriorityActions.filter((action) => action.priority === level);
+                if (groupActions.length === 0) return null;
+                const meta = PRIORITY_META[level];
+                return (
+                  <View key={level}>
+                    <View style={styles.sectionHeader}>
+                      <View style={styles.prioGroupTitle}><View style={[styles.prioGroupDot, { backgroundColor: meta.color }]} /><Text style={styles.sectionTitle}>{meta.label}</Text></View>
+                      <Text style={styles.sectionHint}>{meta.hint} · {groupActions.length}</Text>
+                    </View>
+                    {groupActions.map((action) => (
+                      <PriorityActionCard key={action.key} action={action} onDone={() => resolveMissingAction(action)} onOpen={() => openMissingAction(action)} />
+                    ))}
+                  </View>
+                );
+              })}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>How priorities are set</Text>
+                <Text style={styles.noteText}>High covers identity details, dates, numbers, certification, and core required documents. Medium covers completeness, layout, stamps, and supporting documents. Low covers final review items and record keeping.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('missingActions')}><Text style={styles.primaryBtnText}>See All Missing Actions</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'missingActions' && (
             <>
               <View style={styles.dashboardHero}>
@@ -833,30 +935,14 @@ export default function App() {
                   <Text style={styles.uploadEmptyDesc}>{missingActions.length === 0 ? 'All checklist, eligibility, and document requirements are complete.' : 'Nothing remaining in this category. Check another tab or finish your assessment.'}</Text>
                 </View>
               ) : filteredMissingActions.map((action) => (
-                <View key={action.key} style={styles.missCard}>
-                  <View style={styles.missTop}>
-                    <View style={styles.missBadge}><Text style={styles.missBadgeText}>{action.group === 'Checklist' ? 'CHK' : action.group === 'Eligibility' ? 'ELG' : 'DOC'}</Text></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.missSource}>{action.sourceTitle}</Text>
-                      <Text style={styles.missTitle}>{action.title}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.missStep}>
-                    <Text style={styles.missStepLabel}>How to complete</Text>
-                    <Text style={styles.missStepText}>{action.instruction}</Text>
-                  </View>
-                  <View style={styles.missActions}>
-                    <TouchableOpacity style={styles.missDoneBtn} activeOpacity={0.8} onPress={() => resolveMissingAction(action)}><Text style={styles.missDoneBtnText}>✓ Mark Done</Text></TouchableOpacity>
-                    <TouchableOpacity style={styles.missOpenBtn} activeOpacity={0.8} onPress={() => { if (action.kind === 'checklist') setSelectedId(action.docId); setScreen(action.screen); }}><Text style={styles.missOpenBtnText}>Open ›</Text></TouchableOpacity>
-                  </View>
-                </View>
+                <PriorityActionCard key={action.key} action={action} onDone={() => resolveMissingAction(action)} onOpen={() => openMissingAction(action)} />
               ))}
 
               <View style={styles.noteBox}>
                 <Text style={styles.noteTitle}>How this list is built</Text>
                 <Text style={styles.noteText}>Missing actions come from unchecked translation checklist items, unmet eligibility requirements, and documents not marked as completed. Marking an item done updates its original checklist.</Text>
               </View>
-              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('assessment')}><Text style={styles.primaryBtnText}>View Checklist Assessment</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('priorityChecklist')}><Text style={styles.primaryBtnText}>Prioritize Follow-Up Actions</Text></TouchableOpacity>
             </>
           )}
 
@@ -1061,6 +1147,28 @@ function Row({ label, value, last }) { return <View style={[styles.profileRow, l
 function NavItem({ label, icon, active, onPress }) { return <TouchableOpacity style={styles.navItem} onPress={onPress} activeOpacity={0.8}><View style={[styles.navIconWrap, active && styles.navIconWrapActive]}><Text style={[styles.navIcon, active && styles.navIconActive]}>{icon}</Text></View><Text style={[styles.navLabel, active && styles.navLabelActive]}>{label}</Text></TouchableOpacity>; }
 function Feature({ text }) { return <View style={styles.featureRow}><View style={styles.featureIcon}><Text style={styles.featureIconText}>✓</Text></View><Text style={styles.featureText}>{text}</Text></View>; }
 function Stat({ label, value }) { return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>; }
+function PriorityActionCard({ action, onDone, onOpen }) {
+  const meta = PRIORITY_META[action.priority];
+  return (
+    <View style={styles.missCard}>
+      <View style={styles.missTop}>
+        <View style={[styles.missBadge, { backgroundColor: meta.tint }]}><Text style={[styles.missBadgeText, { color: meta.color }]}>{meta.badge}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.missSource}>{action.group} · {action.sourceTitle}</Text>
+          <Text style={styles.missTitle}>{action.title}</Text>
+        </View>
+      </View>
+      <View style={styles.missStep}>
+        <Text style={styles.missStepLabel}>How to complete</Text>
+        <Text style={styles.missStepText}>{action.instruction}</Text>
+      </View>
+      <View style={styles.missActions}>
+        <TouchableOpacity style={styles.missDoneBtn} activeOpacity={0.8} onPress={onDone}><Text style={styles.missDoneBtnText}>✓ Mark Done</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.missOpenBtn} activeOpacity={0.8} onPress={onOpen}><Text style={styles.missOpenBtnText}>Open ›</Text></TouchableOpacity>
+      </View>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   safe:{flex:1,backgroundColor:'#F6F8FB'}, appShell:{flex:1}, page:{padding:20,paddingBottom:100},
@@ -1100,5 +1208,6 @@ const styles = StyleSheet.create({
   assessSectionHeader:{flexDirection:'row',alignItems:'center',gap:12}, assessSectionIcon:{width:42,height:42,borderRadius:13,alignItems:'center',justifyContent:'center'}, assessSectionIconText:{fontSize:19,fontWeight:'800'}, assessSectionTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:2}, assessSectionSub:{fontSize:12,color:'#6B778C'}, assessConfirmText:{fontSize:11,fontWeight:'800',color:'#8A94A6',marginLeft:6}, assessCountBox:{flex:1,backgroundColor:'#F8FAFC',borderRadius:14,paddingVertical:12,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'#EEF2F7'}, assessCountValue:{fontSize:20,fontWeight:'800',color:'#142033'}, assessCountLabel:{fontSize:11,fontWeight:'600',color:'#6B778C',marginTop:3}, assessSummaryRow:{paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, assessSummaryMeta:{fontSize:12,color:'#6B778C',lineHeight:18,marginBottom:8}, assessPendingRow:{flexDirection:'row',gap:12,alignItems:'flex-start',paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'},
   missTabs:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}, missTab:{paddingVertical:9,paddingHorizontal:12,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0'}, missTabActive:{backgroundColor:'#FFF3E4',borderColor:'#C2650A'}, missTabText:{fontSize:12,fontWeight:'700',color:'#64748B'}, missTabTextActive:{color:'#C2650A'},
   missCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, missTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, missBadge:{width:42,height:42,borderRadius:13,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, missBadgeText:{fontSize:11,fontWeight:'800',color:'#C2650A'}, missSource:{fontSize:11,fontWeight:'700',color:'#C2650A',textTransform:'uppercase',letterSpacing:0.6,marginBottom:3}, missTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:21}, missStep:{backgroundColor:'#F8FAFD',borderRadius:14,padding:12,borderWidth:1,borderColor:'#EDF2F8',marginTop:12}, missStepLabel:{fontSize:11,fontWeight:'800',color:'#1D4ED8',textTransform:'uppercase',letterSpacing:0.6,marginBottom:4}, missStepText:{fontSize:13,color:'#4A5A72',lineHeight:19}, missActions:{flexDirection:'row',gap:10,marginTop:12}, missDoneBtn:{flex:1,backgroundColor:'#ECFDF5',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#A7F3D0'}, missDoneBtnText:{fontSize:13,fontWeight:'800',color:'#047857'}, missOpenBtn:{flex:1,backgroundColor:'#F8FAFD',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0'}, missOpenBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'},
+  prioStartBtn:{alignSelf:'flex-start',marginTop:10,paddingVertical:8,paddingHorizontal:14,borderRadius:10,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#FECACA'}, prioStartBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, prioTabHigh:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5'}, prioTabTextHigh:{color:'#DC2626'}, prioTabMedium:{backgroundColor:'#FFF3E4',borderColor:'#FCD34D'}, prioTabTextMedium:{color:'#C2650A'}, prioTabLow:{backgroundColor:'#EAF2FF',borderColor:'#93B4F5'}, prioTabTextLow:{color:'#1D4ED8'}, prioGroupTitle:{flexDirection:'row',alignItems:'center',gap:8}, prioGroupDot:{width:10,height:10,borderRadius:5},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
