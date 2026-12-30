@@ -1,0 +1,17 @@
+﻿# Root
+c/
+Common-Template/
+
+# Transcheck
+transcheck/node_modules/
+transcheck/.expo/
+transcheck/dist/
+transcheck/npm-debug.*
+transcheck/*.jks
+transcheck/*.p8
+transcheck/*.p12
+transcheck/*.key
+transcheck/*.mobileprovision
+transcheck/*.orig.*
+transcheck/web-build/
+transcheck/.DS_Store
