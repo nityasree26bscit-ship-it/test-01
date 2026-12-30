@@ -185,6 +185,21 @@ const ASSESSMENT_SECTIONS = [
   },
 ];
 
+const getMissingActionInstruction = (title) => {
+  const t = (title || '').toLowerCase();
+  if (t.includes('name')) return 'Compare each name letter by letter with the official ID and keep the same spelling everywhere.';
+  if (t.includes('date')) return 'Check the day, month, and year against the original and use the requested date format.';
+  if (t.includes('number') || t.includes('passport')) return 'Copy every number exactly as printed, without adding or removing digits.';
+  if (t.includes('seal') || t.includes('stamp')) return 'Describe each seal or stamp in the translation or add a clear note beside it.';
+  if (t.includes('certif') || t.includes('signature') || t.includes('translator')) return 'Ask the translator for a signed certification statement with the date and contact details.';
+  if (t.includes('page') || t.includes('all ')) return 'Check every page, including the back side, so nothing is left out.';
+  if (t.includes('format') || t.includes('layout')) return 'Keep headings, tables, and the field order close to the original document.';
+  if (t.includes('address') || t.includes('phone')) return 'Preserve addresses and phone numbers exactly as written in the source.';
+  if (t.includes('handwritten') || t.includes('note')) return 'Read any handwritten notes carefully and include their meaning in the translation.';
+  if (t.includes('language')) return 'Confirm the required target language with the office receiving the document.';
+  return 'Open the original document, verify this detail, then confirm the item in its checklist.';
+};
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -208,6 +223,7 @@ export default function App() {
   const [uploadError, setUploadError] = useState('');
   const [assessmentAnswers, setAssessmentAnswers] = useState({});
   const [assessmentTab, setAssessmentTab] = useState('requirements');
+  const [missingFilter, setMissingFilter] = useState('All');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -233,7 +249,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -280,6 +296,46 @@ export default function App() {
   const assessmentPendingItems = assessmentItems.filter((item) => !assessmentAnswers[item.id]);
   const toggleAssessmentItem = (id) => { setAssessmentAnswers((p) => ({ ...p, [id]: !p[id] })); };
   const resetAssessment = () => { setAssessmentAnswers({}); setAssessmentTab('requirements'); };
+  const missingChecklistActions = DOCUMENTS.flatMap((doc) => doc.items
+    .map((text, index) => ({
+      key: `checklist-${doc.id}-${index}`,
+      kind: 'checklist',
+      group: 'Checklist',
+      sourceTitle: doc.title,
+      docId: doc.id,
+      index,
+      title: text,
+      instruction: getMissingActionInstruction(text),
+      screen: 'checklist',
+    }))
+    .filter((action) => !checked[`${doc.id}-${action.index}`]));
+  const missingEligibilityActions = ELIGIBILITY_ITEMS.filter((item) => !eligibility[item.id]).map((item) => ({
+    key: `eligibility-${item.id}`,
+    kind: 'eligibility',
+    group: 'Eligibility',
+    sourceTitle: 'Basic requirements',
+    id: item.id,
+    title: item.title,
+    instruction: `${item.desc} Confirm this before continuing.`,
+    screen: 'eligibility',
+  }));
+  const missingRequiredDocActions = REQUIRED_DOCUMENTS.filter((doc) => requiredDocs[doc.id] !== 'completed').map((doc) => ({
+    key: `required-${doc.id}`,
+    kind: 'required',
+    group: 'Documents',
+    sourceTitle: 'Required documents',
+    id: doc.id,
+    title: doc.title,
+    instruction: `${doc.desc} Collect it, then tap Completed in Required Documents.`,
+    screen: 'requiredDocuments',
+  }));
+  const missingActions = [...missingChecklistActions, ...missingEligibilityActions, ...missingRequiredDocActions];
+  const filteredMissingActions = missingFilter === 'All' ? missingActions : missingActions.filter((action) => action.group === missingFilter);
+  const resolveMissingAction = (action) => {
+    if (action.kind === 'checklist') toggleItem(action.docId, action.index);
+    if (action.kind === 'eligibility') toggleEligibility(action.id);
+    if (action.kind === 'required') setRequiredDocStatus(action.id, 'completed');
+  };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
@@ -368,6 +424,7 @@ export default function App() {
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
               <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
+              <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
@@ -426,6 +483,7 @@ export default function App() {
                   </TouchableOpacity> ); })}
                 <View style={styles.noteBox}><Text style={styles.noteTitle}>Reviewer note</Text><Text style={styles.noteText}>Confirm the translated document reflects the original meaning, format, and official details before submission.</Text></View>
               </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('missingActions')}><Text style={styles.primaryBtnText}>View Missing Actions ({missingActions.length})</Text></TouchableOpacity>
             </>
           )}
 
@@ -734,6 +792,74 @@ export default function App() {
             </>
           )}
 
+          {screen === 'missingActions' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Missing Actions</Text>
+                <Text style={styles.dashWelcome}>Still to complete</Text>
+                <Text style={styles.dashSub}>We check your checklist, eligibility, and required documents to list every unfinished requirement with a simple instruction.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Action status</Text>
+                  <Text style={styles.langSelectedValue}>{missingActions.length === 0 ? 'All requirements complete' : `${missingActions.length} action${missingActions.length === 1 ? '' : 's'} to complete`}</Text>
+                </View>
+              </View>
+
+              <View style={[styles.eligStatusCard, missingActions.length === 0 && { borderColor: '#BBF7D0', backgroundColor: '#F0FDF4' }]}>
+                <View style={[styles.eligStatusIcon, { backgroundColor: missingActions.length === 0 ? '#DCFCE7' : '#FFF3E4' }]}>
+                  <Text style={[styles.eligStatusIconText, { color: missingActions.length === 0 ? '#047857' : '#C2650A' }]}>{missingActions.length === 0 ? '✓' : '!'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.eligStatusTitle}>{missingActions.length === 0 ? 'Nothing missing' : `${missingActions.length} missing action${missingActions.length === 1 ? '' : 's'} found`}</Text>
+                  <Text style={styles.eligStatusDesc}>{missingActions.length === 0 ? 'Every requirement is confirmed. You are ready for the final assessment.' : 'Follow each simple instruction below, then tap Mark Done to clear it from the list.'}</Text>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Missing actions</Text><Text style={styles.sectionHint}>{filteredMissingActions.length} shown</Text></View>
+              <View style={styles.missTabs}>
+                {['All', 'Checklist', 'Eligibility', 'Documents'].map((group) => {
+                  const count = group === 'All' ? missingActions.length : missingActions.filter((a) => a.group === group).length;
+                  return (
+                    <TouchableOpacity key={group} style={[styles.missTab, missingFilter === group && styles.missTabActive]} onPress={() => setMissingFilter(group)}>
+                      <Text style={[styles.missTabText, missingFilter === group && styles.missTabTextActive]}>{group} ({count})</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {filteredMissingActions.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>✓</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No missing actions</Text>
+                  <Text style={styles.uploadEmptyDesc}>{missingActions.length === 0 ? 'All checklist, eligibility, and document requirements are complete.' : 'Nothing remaining in this category. Check another tab or finish your assessment.'}</Text>
+                </View>
+              ) : filteredMissingActions.map((action) => (
+                <View key={action.key} style={styles.missCard}>
+                  <View style={styles.missTop}>
+                    <View style={styles.missBadge}><Text style={styles.missBadgeText}>{action.group === 'Checklist' ? 'CHK' : action.group === 'Eligibility' ? 'ELG' : 'DOC'}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.missSource}>{action.sourceTitle}</Text>
+                      <Text style={styles.missTitle}>{action.title}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.missStep}>
+                    <Text style={styles.missStepLabel}>How to complete</Text>
+                    <Text style={styles.missStepText}>{action.instruction}</Text>
+                  </View>
+                  <View style={styles.missActions}>
+                    <TouchableOpacity style={styles.missDoneBtn} activeOpacity={0.8} onPress={() => resolveMissingAction(action)}><Text style={styles.missDoneBtnText}>✓ Mark Done</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.missOpenBtn} activeOpacity={0.8} onPress={() => { if (action.kind === 'checklist') setSelectedId(action.docId); setScreen(action.screen); }}><Text style={styles.missOpenBtnText}>Open ›</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>How this list is built</Text>
+                <Text style={styles.noteText}>Missing actions come from unchecked translation checklist items, unmet eligibility requirements, and documents not marked as completed. Marking an item done updates its original checklist.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('assessment')}><Text style={styles.primaryBtnText}>View Checklist Assessment</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'assessment' && (
             <>
               <View style={styles.dashboardHero}>
@@ -972,5 +1098,7 @@ const styles = StyleSheet.create({
   reqRuleNum:{width:28,height:28,borderRadius:9,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center',marginTop:1}, reqRuleNumText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, certCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#F3E2CC',shadowColor:'#C2650A',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, certHeader:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10}, certIcon:{width:34,height:34,borderRadius:11,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, certIconText:{fontSize:17,fontWeight:'800',color:'#C2650A'}, certTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, certBody:{fontSize:14,color:'#4A5A72',lineHeight:21}, verifCheckboxDone:{backgroundColor:'#059669',borderColor:'#059669'},
   reqDocRow:{flexDirection:'row',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, reqDocBadge:{width:30,height:30,borderRadius:10,backgroundColor:'#F1F5F9',alignItems:'center',justifyContent:'center',marginTop:1}, reqDocBadgeDone:{backgroundColor:'#DCFCE7'}, reqDocBadgeMissing:{backgroundColor:'#FEE2E2'}, reqDocBadgeText:{fontSize:15,fontWeight:'800',color:'#94A3B8'}, reqDocBadgeTextDone:{color:'#047857'}, reqDocBadgeTextMissing:{color:'#DC2626'}, reqDocTitle:{fontSize:15,fontWeight:'800',color:'#24344A',marginBottom:4}, reqDocDesc:{fontSize:13,color:'#6B778C',lineHeight:19}, reqDocActions:{flexDirection:'row',gap:8,marginTop:10}, reqDocAction:{paddingVertical:7,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, reqDocActionText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, reqDocActionDone:{backgroundColor:'#DCFCE7',borderColor:'#86EFAC'}, reqDocActionTextDone:{color:'#047857'}, reqDocActionMissing:{backgroundColor:'#FEE2E2',borderColor:'#FCA5A5'}, reqDocActionTextMissing:{color:'#DC2626'}, reqDocsEmpty:{fontSize:14,color:'#6B778C',textAlign:'center',paddingVertical:20},
   assessSectionHeader:{flexDirection:'row',alignItems:'center',gap:12}, assessSectionIcon:{width:42,height:42,borderRadius:13,alignItems:'center',justifyContent:'center'}, assessSectionIconText:{fontSize:19,fontWeight:'800'}, assessSectionTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:2}, assessSectionSub:{fontSize:12,color:'#6B778C'}, assessConfirmText:{fontSize:11,fontWeight:'800',color:'#8A94A6',marginLeft:6}, assessCountBox:{flex:1,backgroundColor:'#F8FAFC',borderRadius:14,paddingVertical:12,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'#EEF2F7'}, assessCountValue:{fontSize:20,fontWeight:'800',color:'#142033'}, assessCountLabel:{fontSize:11,fontWeight:'600',color:'#6B778C',marginTop:3}, assessSummaryRow:{paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, assessSummaryMeta:{fontSize:12,color:'#6B778C',lineHeight:18,marginBottom:8}, assessPendingRow:{flexDirection:'row',gap:12,alignItems:'flex-start',paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'},
+  missTabs:{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:14}, missTab:{paddingVertical:9,paddingHorizontal:12,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0'}, missTabActive:{backgroundColor:'#FFF3E4',borderColor:'#C2650A'}, missTabText:{fontSize:12,fontWeight:'700',color:'#64748B'}, missTabTextActive:{color:'#C2650A'},
+  missCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, missTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, missBadge:{width:42,height:42,borderRadius:13,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, missBadgeText:{fontSize:11,fontWeight:'800',color:'#C2650A'}, missSource:{fontSize:11,fontWeight:'700',color:'#C2650A',textTransform:'uppercase',letterSpacing:0.6,marginBottom:3}, missTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:21}, missStep:{backgroundColor:'#F8FAFD',borderRadius:14,padding:12,borderWidth:1,borderColor:'#EDF2F8',marginTop:12}, missStepLabel:{fontSize:11,fontWeight:'800',color:'#1D4ED8',textTransform:'uppercase',letterSpacing:0.6,marginBottom:4}, missStepText:{fontSize:13,color:'#4A5A72',lineHeight:19}, missActions:{flexDirection:'row',gap:10,marginTop:12}, missDoneBtn:{flex:1,backgroundColor:'#ECFDF5',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#A7F3D0'}, missDoneBtnText:{fontSize:13,fontWeight:'800',color:'#047857'}, missOpenBtn:{flex:1,backgroundColor:'#F8FAFD',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0'}, missOpenBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
