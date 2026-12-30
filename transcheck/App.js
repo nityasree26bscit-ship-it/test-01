@@ -99,6 +99,17 @@ const ELIGIBILITY_ITEMS = [
   { id: 'purpose', title: 'Purpose of translation known', desc: 'You know where the translation will be used (visa, school, job, or records).' },
 ];
 
+const REQUIRED_DOCUMENTS = [
+  { id: 'passport', title: 'Passport or Government ID', desc: 'Valid photo identity document for the person named in the translation.' },
+  { id: 'birth', title: 'Birth Certificate', desc: 'Official civil record showing full name, date, and place of birth.' },
+  { id: 'marriage', title: 'Marriage Certificate', desc: 'Official proof of marriage, when family or spouse details are involved.' },
+  { id: 'education', title: 'Educational Certificates & Transcripts', desc: 'Degrees, diplomas, mark sheets, and academic records to be translated.' },
+  { id: 'immigration', title: 'Immigration / Visa Forms', desc: 'Completed government application forms and official paperwork.' },
+  { id: 'address', title: 'Proof of Address', desc: 'Recent utility bill, bank statement, or residence certificate.' },
+  { id: 'supporting', title: 'Supporting Official Letters', desc: 'Notices, invitations, or requests that explain the translation need.' },
+  { id: 'certification', title: 'Translator Certification Statement', desc: 'Signed statement confirming the accuracy and completeness of the translation.' },
+];
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -115,6 +126,8 @@ export default function App() {
   const [langGroup, setLangGroup] = useState('All');
   const [langQuery, setLangQuery] = useState('');
   const [eligibility, setEligibility] = useState({});
+  const [requiredDocs, setRequiredDocs] = useState({});
+  const [requiredFilter, setRequiredFilter] = useState('All');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -140,13 +153,22 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
   const toggleEligibility = (id) => { setEligibility((p) => ({ ...p, [id]: !p[id] })); };
   const eligibilityDone = ELIGIBILITY_ITEMS.filter((i) => eligibility[i.id]).length;
   const eligibilityReady = eligibilityDone === ELIGIBILITY_ITEMS.length;
+  const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
+  const completedDocs = REQUIRED_DOCUMENTS.filter((d) => requiredDocs[d.id] === 'completed').length;
+  const missingDocs = REQUIRED_DOCUMENTS.filter((d) => requiredDocs[d.id] === 'missing').length;
+  const pendingDocs = REQUIRED_DOCUMENTS.length - completedDocs - missingDocs;
+  const docsReady = missingDocs === 0 && pendingDocs === 0;
+  const filteredRequiredDocs = REQUIRED_DOCUMENTS.filter((d) => {
+    const status = requiredDocs[d.id] || 'pending';
+    return requiredFilter === 'All' || status === requiredFilter.toLowerCase();
+  });
 
   if (screen === 'welcome') {
     return (
@@ -226,6 +248,7 @@ export default function App() {
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
+              <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Required Documents" desc={`Mark each document as completed or missing (${completedDocs}/${REQUIRED_DOCUMENTS.length} ready).`} onPress={() => setScreen('requiredDocuments')} />
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
@@ -380,6 +403,79 @@ export default function App() {
             </>
           )}
 
+          {screen === 'requiredDocuments' && (
+            <>
+              <View style={styles.reqDocsHero}>
+                <Text style={styles.dashEyebrow}>Required Documents</Text>
+                <Text style={styles.dashWelcome}>Document checklist</Text>
+                <Text style={styles.dashSub}>Mark every required document as completed or missing before sending files for translation.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Status</Text>
+                  <Text style={styles.langSelectedValue}>{docsReady ? 'All required documents completed' : `${completedDocs} of ${REQUIRED_DOCUMENTS.length} documents completed`}</Text>
+                </View>
+                <View style={[styles.reqDocsTrack, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                  <View style={[styles.reqDocsTrackFill, { width: `${Math.round((completedDocs / REQUIRED_DOCUMENTS.length) * 100)}%` }]} />
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{completedDocs}</Text><Text style={styles.reqDocsCountLabel}>Completed</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={[styles.reqDocsCountValue, { color: '#FCA5A5' }]}>{missingDocs}</Text><Text style={styles.reqDocsCountLabel}>Missing</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{pendingDocs}</Text><Text style={styles.reqDocsCountLabel}>Pending</Text></View>
+                </View>
+              </View>
+
+              <View style={styles.reqDocsStatusCard}>
+                <View style={[styles.eligStatusIcon, { backgroundColor: docsReady ? '#DCFCE7' : missingDocs ? '#FEE2E2' : '#FEF3C7' }]}>
+                  <Text style={[styles.eligStatusIconText, { color: docsReady ? '#047857' : missingDocs ? '#DC2626' : '#B45309' }]}>{docsReady ? '✓' : missingDocs ? '!' : '…'}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.eligStatusTitle}>{docsReady ? 'All documents ready' : missingDocs ? `${missingDocs} document${missingDocs > 1 ? 's' : ''} missing` : 'Review in progress'}</Text>
+                  <Text style={styles.eligStatusDesc}>{docsReady ? 'You have marked all required documents as completed. You can proceed with the translation checklist.' : missingDocs ? 'Collect the missing documents listed below before submitting your translation request.' : 'Mark each item as Completed or Missing to track what still needs attention.'}</Text>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Required document list</Text><Text style={styles.sectionHint}>{REQUIRED_DOCUMENTS.length} documents</Text></View>
+              <View style={styles.langTabs}>
+                {['All', 'Completed', 'Missing', 'Pending'].map((tab) => (
+                  <TouchableOpacity key={tab} style={[styles.langTab, requiredFilter === tab && styles.langTabActive]} onPress={() => setRequiredFilter(tab)}>
+                    <Text style={[styles.langTabText, requiredFilter === tab && styles.langTabTextActive]}>{tab}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.checklistCard}>
+                {filteredRequiredDocs.length === 0 ? (
+                  <Text style={styles.reqDocsEmpty}>No documents in this category.</Text>
+                ) : filteredRequiredDocs.map((doc, index) => {
+                  const status = requiredDocs[doc.id];
+                  return (
+                    <View key={doc.id} style={[styles.reqDocRow, index === filteredRequiredDocs.length - 1 && { borderBottomWidth: 0 }]}>
+                      <View style={[styles.reqDocBadge, status === 'completed' && styles.reqDocBadgeDone, status === 'missing' && styles.reqDocBadgeMissing]}>
+                        <Text style={[styles.reqDocBadgeText, status === 'completed' && styles.reqDocBadgeTextDone, status === 'missing' && styles.reqDocBadgeTextMissing]}>{status === 'completed' ? '✓' : status === 'missing' ? '!' : '○'}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.reqDocTitle}>{doc.title}</Text>
+                        <Text style={styles.reqDocDesc}>{doc.desc}</Text>
+                        <View style={styles.reqDocActions}>
+                          <TouchableOpacity activeOpacity={0.8} onPress={() => setRequiredDocStatus(doc.id, 'completed')} style={[styles.reqDocAction, status === 'completed' && styles.reqDocActionDone]}>
+                            <Text style={[styles.reqDocActionText, status === 'completed' && styles.reqDocActionTextDone]}>✓ Completed</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity activeOpacity={0.8} onPress={() => setRequiredDocStatus(doc.id, 'missing')} style={[styles.reqDocAction, status === 'missing' && styles.reqDocActionMissing]}>
+                            <Text style={[styles.reqDocActionText, status === 'missing' && styles.reqDocActionTextMissing]}>✕ Missing</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Good to know</Text>
+                <Text style={styles.noteText}>Tap Completed or Missing for each document. Tap the same button again to clear its status. Requirements may vary by the office or country where you submit the translation.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('checklist')}><Text style={styles.primaryBtnText}>Open Translation Checklist</Text></TouchableOpacity>
+            </>
+          )}
+
           {screen === 'language' && (
             <>
               <View style={styles.langHero}>
@@ -388,9 +484,8 @@ export default function App() {
                 <Text style={styles.dashSub}>Choose a language from commonly used Indian and international options.</Text>
                 <View style={styles.langSelectedBar}>
                   <Text style={styles.langSelectedLabel}>Currently selected</Text>
-                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} A� {selectedLanguage.native}</Text>
+                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} · {selectedLanguage.native}</Text>
                 </View>
-              </View>
               </View>
               <TextInput value={langQuery} onChangeText={setLangQuery} placeholder="Search language..." placeholderTextColor="#8A94A6" style={styles.search} />
               <View style={styles.langTabs}>
@@ -441,11 +536,12 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.bottomNav}>
-          <NavItem label="Home" icon="�O," active={screen === 'home'} onPress={() => setScreen('home')} />
+          <NavItem label="Home" icon="⌂" active={screen === 'home'} onPress={() => setScreen('home')} />
           <NavItem label="Eligibility" icon="✓" active={screen === 'eligibility'} onPress={() => setScreen('eligibility')} />
-          <NavItem label="Checklist" icon="�o"" active={screen === 'checklist'} onPress={() => setScreen('checklist')} />
-          <NavItem label="Documents" icon="�-" active={screen === 'documents'} onPress={() => setScreen('documents')} />
-          <NavItem label="Profile" icon="�-?" active={screen === 'profile'} onPress={() => setScreen('profile')} />
+          <NavItem label="Required" icon="☑" active={screen === 'requiredDocuments'} onPress={() => setScreen('requiredDocuments')} />
+          <NavItem label="Checklist" icon="▤" active={screen === 'checklist'} onPress={() => setScreen('checklist')} />
+          <NavItem label="Documents" icon="▦" active={screen === 'documents'} onPress={() => setScreen('documents')} />
+          <NavItem label="Profile" icon="●" active={screen === 'profile'} onPress={() => setScreen('profile')} />
         </View>
       </View>
     </SafeAreaView>
@@ -497,5 +593,7 @@ const styles = StyleSheet.create({
   langTabs:{flexDirection:'row',gap:8,marginBottom:14}, langTab:{flex:1,paddingVertical:10,borderRadius:12,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E2E8F0',alignItems:'center'}, langTabActive:{backgroundColor:'#EAF2FF',borderColor:'#1D4ED8'}, langTabText:{fontSize:13,fontWeight:'700',color:'#64748B'}, langTabTextActive:{color:'#1D4ED8'},
   langGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginBottom:18}, langCard:{width:'47%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,borderWidth:1,borderColor:'#E6EBF2',minHeight:104}, langCardActive:{borderColor:'#1D4ED8',backgroundColor:'#F5F9FF'}, langCardTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}, langNative:{fontSize:18,fontWeight:'700',color:'#16253B',flex:1}, langCheck:{width:22,height:22,borderRadius:11,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, langCheckText:{color:'#FFFFFF',fontSize:12,fontWeight:'800'}, langName:{fontSize:14,fontWeight:'800',color:'#24344A'}, langNameActive:{color:'#1D4ED8'}, langGroup:{fontSize:11,color:'#7A879A',marginTop:3,fontWeight:'600'},
   eligHero:{backgroundColor:'#047857',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#047857',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, eligStatusCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:18,flexDirection:'row',gap:14,alignItems:'flex-start'}, eligStatusIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, eligStatusIconText:{fontSize:20,fontWeight:'800'}, eligStatusTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:4}, eligStatusDesc:{fontSize:13,color:'#5E6F8D',lineHeight:20}, eligItemTitle:{fontSize:15,fontWeight:'700',color:'#24344A',marginBottom:3}, eligItemDesc:{fontSize:13,color:'#6B778C',lineHeight:19},
+  reqDocsHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:18,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, reqDocsTrack:{height:8,borderRadius:999,overflow:'hidden',marginTop:14}, reqDocsTrackFill:{height:'100%',backgroundColor:'#FFFFFF',borderRadius:999}, reqDocsCounts:{flexDirection:'row',gap:10,marginTop:14}, reqDocsCountBox:{flex:1,backgroundColor:'rgba(255,255,255,0.14)',borderRadius:14,paddingVertical:10,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, reqDocsCountValue:{color:'#FFFFFF',fontSize:20,fontWeight:'800'}, reqDocsCountLabel:{color:'#DBEAFE',fontSize:11,fontWeight:'600',marginTop:2},
+  reqDocRow:{flexDirection:'row',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, reqDocBadge:{width:30,height:30,borderRadius:10,backgroundColor:'#F1F5F9',alignItems:'center',justifyContent:'center',marginTop:1}, reqDocBadgeDone:{backgroundColor:'#DCFCE7'}, reqDocBadgeMissing:{backgroundColor:'#FEE2E2'}, reqDocBadgeText:{fontSize:15,fontWeight:'800',color:'#94A3B8'}, reqDocBadgeTextDone:{color:'#047857'}, reqDocBadgeTextMissing:{color:'#DC2626'}, reqDocTitle:{fontSize:15,fontWeight:'800',color:'#24344A',marginBottom:4}, reqDocDesc:{fontSize:13,color:'#6B778C',lineHeight:19}, reqDocActions:{flexDirection:'row',gap:8,marginTop:10}, reqDocAction:{paddingVertical:7,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, reqDocActionText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, reqDocActionDone:{backgroundColor:'#DCFCE7',borderColor:'#86EFAC'}, reqDocActionTextDone:{color:'#047857'}, reqDocActionMissing:{backgroundColor:'#FEE2E2',borderColor:'#FCA5A5'}, reqDocActionTextMissing:{color:'#DC2626'}, reqDocsEmpty:{fontSize:14,color:'#6B778C',textAlign:'center',paddingVertical:20},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
