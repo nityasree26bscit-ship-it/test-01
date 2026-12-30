@@ -140,6 +140,51 @@ const VERIFICATION_STEPS = [
   { id: 'copies', title: 'Keep copies for your records', desc: 'Save a copy of the original and the certified translation before submitting.' },
 ];
 
+const ASSESSMENT_SECTIONS = [
+  {
+    id: 'readiness',
+    title: 'Document readiness',
+    subtitle: 'Source document checks',
+    icon: '▤',
+    color: '#1D4ED8',
+    tint: '#EAF2FF',
+    items: [
+      { id: 'copy', title: 'Original or clear copy available', desc: 'The source document is complete and easy to read.' },
+      { id: 'pages', title: 'All pages included', desc: 'Every page and back side with writing is available.' },
+      { id: 'type', title: 'Supported public document', desc: 'Passport, certificate, diploma/transcript, or immigration form.' },
+      { id: 'language', title: 'Target language confirmed', desc: 'You know the language required by the receiving office.' },
+    ],
+  },
+  {
+    id: 'accuracy',
+    title: 'Translation accuracy',
+    subtitle: 'Content and formatting checks',
+    icon: '✓',
+    color: '#047857',
+    tint: '#ECFDF5',
+    items: [
+      { id: 'details', title: 'Names, dates, and numbers match exactly', desc: 'Spelling and figures match the source and official ID.' },
+      { id: 'complete', title: 'Nothing left untranslated', desc: 'Stamps, seals, signatures, and handwritten notes are covered.' },
+      { id: 'layout', title: 'Original layout preserved', desc: 'Headings, tables, and field order follow the original.' },
+      { id: 'meaning', title: 'Meaning reviewed', desc: 'The translation says exactly what the original says.' },
+    ],
+  },
+  {
+    id: 'submission',
+    title: 'Certification & submission',
+    subtitle: 'Final requirements before sending',
+    icon: '✦',
+    color: '#C2650A',
+    tint: '#FFF5EA',
+    items: [
+      { id: 'certificate', title: 'Certified statement included', desc: 'Signed translator statement with name, signature, and date.' },
+      { id: 'office', title: 'Office requirements confirmed', desc: 'Checked if notarization, attestation, or a set format is needed.' },
+      { id: 'files', title: 'Accepted file format ready', desc: 'PDF, JPG, or PNG copy is selected for upload.' },
+      { id: 'copies', title: 'Copies saved for your records', desc: 'Original and certified translation copies are kept.' },
+    ],
+  },
+];
+
 export default function App() {
   const [screen, setScreen] = useState('welcome');
   const [name, setName] = useState('');
@@ -161,6 +206,8 @@ export default function App() {
   const [verificationChecks, setVerificationChecks] = useState({});
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [uploadError, setUploadError] = useState('');
+  const [assessmentAnswers, setAssessmentAnswers] = useState({});
+  const [assessmentTab, setAssessmentTab] = useState('requirements');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -186,7 +233,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -224,6 +271,15 @@ export default function App() {
     }
   };
   const removeUploadedFile = (id) => { setUploadedFiles((prev) => prev.filter((file) => file.id !== id)); };
+  const assessmentItems = ASSESSMENT_SECTIONS.flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })));
+  const assessmentTotal = assessmentItems.length;
+  const assessmentConfirmed = assessmentItems.filter((item) => assessmentAnswers[item.id]).length;
+  const assessmentRemaining = assessmentTotal - assessmentConfirmed;
+  const assessmentPercent = assessmentTotal ? Math.round((assessmentConfirmed / assessmentTotal) * 100) : 0;
+  const assessmentReady = assessmentRemaining === 0;
+  const assessmentPendingItems = assessmentItems.filter((item) => !assessmentAnswers[item.id]);
+  const toggleAssessmentItem = (id) => { setAssessmentAnswers((p) => ({ ...p, [id]: !p[id] })); };
+  const resetAssessment = () => { setAssessmentAnswers({}); setAssessmentTab('requirements'); };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
@@ -311,6 +367,7 @@ export default function App() {
               </View>
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
+              <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
@@ -677,6 +734,122 @@ export default function App() {
             </>
           )}
 
+          {screen === 'assessment' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Checklist Assessment</Text>
+                <Text style={styles.dashWelcome}>Confirm requirements</Text>
+                <Text style={styles.dashSub}>Review each requirement, confirm what is in place, then view your assessment summary.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Assessment status</Text>
+                  <Text style={styles.langSelectedValue}>{assessmentReady ? 'All requirements confirmed' : `${assessmentConfirmed} of ${assessmentTotal} confirmed`}</Text>
+                </View>
+                <View style={[styles.reqDocsTrack, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                  <View style={[styles.reqDocsTrackFill, { width: `${assessmentPercent}%` }]} />
+                </View>
+              </View>
+
+              <View style={styles.langTabs}>
+                <TouchableOpacity style={[styles.langTab, assessmentTab === 'requirements' && styles.langTabActive]} onPress={() => setAssessmentTab('requirements')}>
+                  <Text style={[styles.langTabText, assessmentTab === 'requirements' && styles.langTabTextActive]}>Requirements ({assessmentTotal})</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.langTab, assessmentTab === 'summary' && styles.langTabActive]} onPress={() => setAssessmentTab('summary')}>
+                  <Text style={[styles.langTabText, assessmentTab === 'summary' && styles.langTabTextActive]}>Assessment Summary</Text>
+                </TouchableOpacity>
+              </View>
+
+              {assessmentTab === 'requirements' ? (
+                <>
+                  {ASSESSMENT_SECTIONS.map((section) => {
+                    const sectionConfirmed = section.items.filter((item) => assessmentAnswers[item.id]).length;
+                    return (
+                      <View key={section.id} style={styles.checklistCard}>
+                        <View style={styles.assessSectionHeader}>
+                          <View style={[styles.assessSectionIcon, { backgroundColor: section.tint }]}><Text style={[styles.assessSectionIconText, { color: section.color }]}>{section.icon}</Text></View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.assessSectionTitle}>{section.title}</Text>
+                            <Text style={styles.assessSectionSub}>{section.subtitle}</Text>
+                          </View>
+                          <View style={[styles.countPill, { backgroundColor: section.tint }]}><Text style={[styles.countPillText, { color: section.color }]}>{sectionConfirmed}/{section.items.length}</Text></View>
+                        </View>
+                        <View style={styles.divider} />
+                        {section.items.map((item, index) => {
+                          const isDone = !!assessmentAnswers[item.id];
+                          return (
+                            <TouchableOpacity key={item.id} style={[styles.itemRow, index === section.items.length - 1 && { borderBottomWidth: 0 }]} activeOpacity={0.8} onPress={() => toggleAssessmentItem(item.id)}>
+                              <View style={[styles.checkbox, isDone && { backgroundColor: section.color, borderColor: section.color }]}>{isDone && <Text style={styles.checkmark}>✓</Text>}</View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={[styles.eligItemTitle, isDone && styles.itemTextDone]}>{item.title}</Text>
+                                <Text style={styles.eligItemDesc}>{item.desc}</Text>
+                              </View>
+                              <Text style={[styles.assessConfirmText, isDone && { color: section.color }]}>{isDone ? 'Confirmed' : 'Confirm'}</Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setAssessmentTab('summary')}><Text style={styles.primaryBtnText}>View Assessment Summary</Text></TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <View style={styles.eligStatusCard}>
+                    <View style={[styles.eligStatusIcon, { backgroundColor: assessmentReady ? '#DCFCE7' : assessmentConfirmed ? '#FEF3C7' : '#EEF2F7' }]}>
+                      <Text style={[styles.eligStatusIconText, { color: assessmentReady ? '#047857' : assessmentConfirmed ? '#B45309' : '#64748B' }]}>{assessmentReady ? '✓' : assessmentConfirmed ? '…' : '!'}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.eligStatusTitle}>{assessmentReady ? 'Assessment complete — ready to submit' : assessmentConfirmed ? 'Assessment in progress' : 'Assessment not started'}</Text>
+                      <Text style={styles.eligStatusDesc}>{assessmentReady ? 'All requirements are confirmed. Your documents meet the checklist for translation submission.' : `You have confirmed ${assessmentConfirmed} of ${assessmentTotal} requirements. ${assessmentRemaining} still need attention.`}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Assessment summary</Text><Text style={styles.sectionHint}>{assessmentPercent}% complete</Text></View>
+                  <View style={styles.checklistCard}>
+                    <View style={styles.reqDocsCounts}>
+                      <View style={styles.assessCountBox}><Text style={styles.assessCountValue}>{assessmentPercent}%</Text><Text style={styles.assessCountLabel}>Score</Text></View>
+                      <View style={styles.assessCountBox}><Text style={[styles.assessCountValue, { color: '#047857' }]}>{assessmentConfirmed}</Text><Text style={styles.assessCountLabel}>Confirmed</Text></View>
+                      <View style={styles.assessCountBox}><Text style={[styles.assessCountValue, { color: '#C2650A' }]}>{assessmentRemaining}</Text><Text style={styles.assessCountLabel}>Remaining</Text></View>
+                    </View>
+                    <View style={styles.divider} />
+                    {ASSESSMENT_SECTIONS.map((section, index) => {
+                      const done = section.items.filter((item) => assessmentAnswers[item.id]).length;
+                      const pct = Math.round((done / section.items.length) * 100);
+                      return (
+                        <View key={section.id} style={[styles.assessSummaryRow, index === ASSESSMENT_SECTIONS.length - 1 && { borderBottomWidth: 0 }]}>
+                          <View style={styles.docListTop}><Text style={styles.reqDocTitle}>{section.title}</Text><Text style={[styles.docListPct, { color: section.color }]}>{pct}%</Text></View>
+                          <Text style={styles.assessSummaryMeta}>{done} of {section.items.length} requirements confirmed</Text>
+                          <View style={styles.miniTrack}><View style={[styles.miniTrackFill, { width: `${pct}%`, backgroundColor: section.color }]} /></View>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Items needing attention</Text><Text style={styles.sectionHint}>{assessmentPendingItems.length} remaining</Text></View>
+                  <View style={styles.checklistCard}>
+                    {assessmentPendingItems.length === 0 ? (
+                      <Text style={styles.reqDocsEmpty}>All requirements are confirmed. Nothing left to review.</Text>
+                    ) : assessmentPendingItems.map((item, index) => (
+                      <View key={item.id} style={[styles.assessPendingRow, index === assessmentPendingItems.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={styles.reqDocBadge}><Text style={styles.reqDocBadgeText}>!</Text></View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.reqDocTitle}>{item.title}</Text>
+                          <Text style={styles.assessSummaryMeta}>{item.sectionTitle} · {item.desc}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.noteBox}>
+                    <Text style={styles.noteTitle}>About this assessment</Text>
+                    <Text style={styles.noteText}>This is a self-check to help you prepare. Final acceptance depends on the office or country receiving your translation.</Text>
+                  </View>
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setAssessmentTab('requirements')}><Text style={styles.primaryBtnText}>Review Requirements</Text></TouchableOpacity>
+                  <TouchableOpacity style={[styles.logoutBtn, { marginTop: 12 }]} activeOpacity={0.9} onPress={resetAssessment}><Text style={styles.logoutBtnText}>Reset Assessment</Text></TouchableOpacity>
+                </>
+              )}
+            </>
+          )}
+
           {screen === 'language' && (
             <>
               <View style={styles.langHero}>
@@ -798,5 +971,6 @@ const styles = StyleSheet.create({
   uploadPickCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#E7EBF2',marginBottom:20,shadowColor:'#1A2B4C',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, uploadFormats:{flexDirection:'row',gap:8,marginBottom:16}, uploadFormatPill:{backgroundColor:'#EAF2FF',paddingHorizontal:12,paddingVertical:6,borderRadius:999,borderWidth:1,borderColor:'#D6E6FF'}, uploadFormatText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, uploadBtn:{borderWidth:2,borderStyle:'dashed',borderColor:'#93B4F5',backgroundColor:'#F7FAFF',borderRadius:18,paddingVertical:24,alignItems:'center'}, uploadBtnIcon:{fontSize:28,fontWeight:'800',color:'#1D4ED8',marginBottom:6}, uploadBtnText:{fontSize:17,fontWeight:'800',color:'#1D4ED8'}, uploadBtnSub:{fontSize:13,color:'#6B778C',marginTop:4}, uploadErrorText:{color:'#DC2626',fontSize:13,marginTop:12,fontWeight:'600',lineHeight:19}, uploadEmptyCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:24,alignItems:'center',borderWidth:1,borderColor:'#E7EBF2'}, uploadEmptyIcon:{width:52,height:52,borderRadius:16,backgroundColor:'#F1F6FF',alignItems:'center',justifyContent:'center',marginBottom:12}, uploadEmptyIconText:{fontSize:24,color:'#1D4ED8',fontWeight:'700'}, uploadEmptyTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, uploadEmptyDesc:{fontSize:13,color:'#6B778C',textAlign:'center',lineHeight:19}, uploadFileRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, uploadFileIcon:{width:46,height:46,borderRadius:14,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center'}, uploadFileIconText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, uploadFileName:{fontSize:15,fontWeight:'700',color:'#24344A',lineHeight:21}, uploadFileMeta:{fontSize:12,color:'#6B778C',marginTop:4,fontWeight:'600'}, uploadRemoveBtn:{width:32,height:32,borderRadius:10,backgroundColor:'#FEE2E2',alignItems:'center',justifyContent:'center'}, uploadRemoveText:{fontSize:13,fontWeight:'800',color:'#DC2626'},
   reqRuleNum:{width:28,height:28,borderRadius:9,backgroundColor:'#EAF2FF',alignItems:'center',justifyContent:'center',marginTop:1}, reqRuleNumText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, certCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#F3E2CC',shadowColor:'#C2650A',shadowOpacity:0.05,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:2}, certHeader:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10}, certIcon:{width:34,height:34,borderRadius:11,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, certIconText:{fontSize:17,fontWeight:'800',color:'#C2650A'}, certTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:6}, certBody:{fontSize:14,color:'#4A5A72',lineHeight:21}, verifCheckboxDone:{backgroundColor:'#059669',borderColor:'#059669'},
   reqDocRow:{flexDirection:'row',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, reqDocBadge:{width:30,height:30,borderRadius:10,backgroundColor:'#F1F5F9',alignItems:'center',justifyContent:'center',marginTop:1}, reqDocBadgeDone:{backgroundColor:'#DCFCE7'}, reqDocBadgeMissing:{backgroundColor:'#FEE2E2'}, reqDocBadgeText:{fontSize:15,fontWeight:'800',color:'#94A3B8'}, reqDocBadgeTextDone:{color:'#047857'}, reqDocBadgeTextMissing:{color:'#DC2626'}, reqDocTitle:{fontSize:15,fontWeight:'800',color:'#24344A',marginBottom:4}, reqDocDesc:{fontSize:13,color:'#6B778C',lineHeight:19}, reqDocActions:{flexDirection:'row',gap:8,marginTop:10}, reqDocAction:{paddingVertical:7,paddingHorizontal:12,borderRadius:10,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, reqDocActionText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, reqDocActionDone:{backgroundColor:'#DCFCE7',borderColor:'#86EFAC'}, reqDocActionTextDone:{color:'#047857'}, reqDocActionMissing:{backgroundColor:'#FEE2E2',borderColor:'#FCA5A5'}, reqDocActionTextMissing:{color:'#DC2626'}, reqDocsEmpty:{fontSize:14,color:'#6B778C',textAlign:'center',paddingVertical:20},
+  assessSectionHeader:{flexDirection:'row',alignItems:'center',gap:12}, assessSectionIcon:{width:42,height:42,borderRadius:13,alignItems:'center',justifyContent:'center'}, assessSectionIconText:{fontSize:19,fontWeight:'800'}, assessSectionTitle:{fontSize:17,fontWeight:'800',color:'#16253B',marginBottom:2}, assessSectionSub:{fontSize:12,color:'#6B778C'}, assessConfirmText:{fontSize:11,fontWeight:'800',color:'#8A94A6',marginLeft:6}, assessCountBox:{flex:1,backgroundColor:'#F8FAFC',borderRadius:14,paddingVertical:12,paddingHorizontal:8,alignItems:'center',borderWidth:1,borderColor:'#EEF2F7'}, assessCountValue:{fontSize:20,fontWeight:'800',color:'#142033'}, assessCountLabel:{fontSize:11,fontWeight:'600',color:'#6B778C',marginTop:3}, assessSummaryRow:{paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, assessSummaryMeta:{fontSize:12,color:'#6B778C',lineHeight:18,marginBottom:8}, assessPendingRow:{flexDirection:'row',gap:12,alignItems:'flex-start',paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
