@@ -423,6 +423,10 @@ export default function App() {
   const [saveType, setSaveType] = useState('Both');
   const [saveStatus, setSaveStatus] = useState('');
   const [expandedSavedId, setExpandedSavedId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchScope, setSearchScope] = useState('All');
+  const [categoryQuery, setCategoryQuery] = useState('');
+  const [serviceQuery, setServiceQuery] = useState('');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -439,6 +443,60 @@ export default function App() {
     return DOCUMENTS.filter((d) => d.title.toLowerCase().includes(q) || d.subtitle.toLowerCase().includes(q) || d.items.some((i) => i.toLowerCase().includes(q)));
   }, [query]);
   const selected = filteredDocs.find((d) => d.id === selectedId) || filteredDocs[0] || DOCUMENTS[0];
+
+  const categoryResults = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return CATEGORIES;
+    return CATEGORIES.filter((cat) => {
+      const docs = DOCUMENTS.filter((d) => cat.docIds.includes(d.id));
+      return [cat.title, cat.subtitle, ...docs.map((d) => d.title), ...docs.map((d) => d.subtitle)]
+        .some((text) => text.toLowerCase().includes(q));
+    });
+  }, [categoryQuery]);
+  const serviceResults = useMemo(() => {
+    const q = serviceQuery.trim().toLowerCase();
+    if (!q) return SERVICE_CATEGORIES;
+    return SERVICE_CATEGORIES.filter((cat) => [cat.title, cat.subtitle, ...cat.services.map((s) => `${s.title} ${s.desc}`), ...cat.procedure]
+      .some((text) => text.toLowerCase().includes(q)));
+  }, [serviceQuery]);
+  const searchIndex = useMemo(() => [
+    ...CATEGORIES.map((cat) => {
+      const docs = DOCUMENTS.filter((d) => cat.docIds.includes(d.id));
+      return {
+        key: `category-${cat.id}`,
+        scope: 'Categories',
+        icon: cat.icon,
+        color: cat.color,
+        tint: cat.tint,
+        title: cat.title,
+        subtitle: cat.subtitle,
+        keywords: [cat.title, cat.subtitle, ...docs.map((d) => d.title), ...docs.map((d) => d.subtitle)].join(' ').toLowerCase(),
+        screen: 'categories',
+        targetId: cat.id,
+      };
+    }),
+    ...SERVICE_CATEGORIES.map((cat) => ({
+      key: `service-${cat.id}`,
+      scope: 'Services',
+      icon: cat.icon,
+      color: cat.color,
+      tint: cat.tint,
+      title: cat.title,
+      subtitle: cat.subtitle,
+      keywords: [cat.title, cat.subtitle, ...cat.services.map((s) => `${s.title} ${s.desc}`), ...cat.procedure].join(' ').toLowerCase(),
+      screen: 'serviceInformation',
+      targetId: cat.id,
+    })),
+  ], []);
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return searchIndex.filter((item) => (searchScope === 'All' || item.scope === searchScope) && (!q || item.keywords.includes(q)));
+  }, [searchIndex, searchQuery, searchScope]);
+  const openSearchResult = (item) => {
+    if (item.scope === 'Categories') { setCategoryQuery(''); setCategoryId(item.targetId); setRequiredDocId(CATEGORIES.find((c) => c.id === item.targetId)?.docIds[0] || 'birth'); }
+    if (item.scope === 'Services') { setServiceQuery(''); setServiceId(item.targetId); }
+    setScreen(item.screen);
+  };
   const toggleItem = (docId, index) => { const key = `${docId}-${index}`; setChecked((p) => ({ ...p, [key]: !p[key] })); };
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
   const doneItems = DOCUMENTS.reduce((s, d) => s + d.items.filter((_, i) => checked[`${d.id}-${i}`]).length, 0);
@@ -459,7 +517,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -776,6 +834,9 @@ export default function App() {
           <View style={styles.header}>
             <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoMarkText}>T</Text></View><View><Text style={styles.brand}>TransCheck</Text><Text style={styles.tagline}>Public document translation checklist</Text></View></View>
             <View style={styles.headerRight}>
+              <TouchableOpacity style={styles.headerSearchBtn} activeOpacity={0.8} onPress={() => setScreen('search')} accessibilityLabel="Search">
+                <Text style={styles.headerSearchIcon}>⌕</Text>
+              </TouchableOpacity>
               {activeNotifications.length > 0 && (
                 <TouchableOpacity style={styles.notifBell} activeOpacity={0.8} onPress={() => setScreen('notifications')} accessibilityLabel={`${activeNotifications.length} notifications`}>
                   <Text style={styles.notifBellIcon}>!</Text>
@@ -814,6 +875,7 @@ export default function App() {
               </View>
 
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
+              <ServiceCard icon="⌕" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Search" desc={`Find document categories and service information (${CATEGORIES.length + SERVICE_CATEGORIES.length} entries).`} onPress={() => setScreen('search')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Notifications" desc={`Reminders for pending checklist tasks and incomplete requirements (${activeNotifications.length} active).`} onPress={() => setScreen('notifications')} />
               <ServiceCard icon="▤" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Service Information" desc="Browse public document translation services and their procedures." onPress={() => setScreen('serviceInformation')} />
               <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Process Guide" desc="Follow a step-by-step guide to translate your public document." onPress={() => { setGuideStep(0); setScreen('processGuide'); }} />
@@ -832,6 +894,59 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
+            </>
+          )}
+
+          {screen === 'search' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Search</Text>
+                <Text style={styles.dashWelcome}>Find what you need</Text>
+                <Text style={styles.dashSub}>Search document categories, translation services, and their procedures.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Searchable entries</Text>
+                  <Text style={styles.langSelectedValue}>{CATEGORIES.length} categories · {SERVICE_CATEGORIES.length} service groups</Text>
+                </View>
+              </View>
+
+              <TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder="Search categories, services, or procedures..." placeholderTextColor="#8A94A6" style={styles.search} autoCorrect={false} />
+              <View style={styles.langTabs}>
+                {['All', 'Categories', 'Services'].map((scope) => {
+                  const count = searchIndex.filter((item) => (scope === 'All' || item.scope === scope) && (!searchQuery.trim() || item.keywords.includes(searchQuery.trim().toLowerCase()))).length;
+                  return (
+                    <TouchableOpacity key={scope} style={[styles.langTab, searchScope === scope && styles.langTabActive]} onPress={() => setSearchScope(scope)}>
+                      <Text style={[styles.langTabText, searchScope === scope && styles.langTabTextActive]}>{scope} ({count})</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>{searchQuery.trim() ? 'Search results' : 'Browse all'}</Text>
+                <Text style={styles.sectionHint}>{searchResults.length} found</Text>
+              </View>
+              {searchResults.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>⌕</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching results</Text>
+                  <Text style={styles.uploadEmptyDesc}>No categories or services match &quot;{searchQuery.trim()}&quot;. Try a different word such as birth, passport, diploma, or certification.</Text>
+                </View>
+              ) : searchResults.map((item) => (
+                <TouchableOpacity key={item.key} style={styles.searchResultCard} activeOpacity={0.9} onPress={() => openSearchResult(item)}>
+                  <View style={[styles.searchResultIcon, { backgroundColor: item.tint }]}><Text style={[styles.searchResultIconText, { color: item.color }]}>{item.icon}</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.searchResultTag, { color: item.color }]}>{item.scope.toUpperCase()}</Text>
+                    <Text style={styles.searchResultTitle}>{item.title}</Text>
+                    <Text style={styles.searchResultSub}>{item.subtitle}</Text>
+                  </View>
+                  <Text style={styles.serviceArrow}>›</Text>
+                </TouchableOpacity>
+              ))}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Tip</Text>
+                <Text style={styles.noteText}>You can also search directly inside Document Categories and Service Information. Tap a result to open its section.</Text>
+              </View>
             </>
           )}
 
@@ -912,7 +1027,8 @@ export default function App() {
                 </View>
               </View>
 
-              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Service categories</Text><Text style={styles.sectionHint}>Tap a category</Text></View>
+              <TextInput value={serviceQuery} onChangeText={setServiceQuery} placeholder="Search services or procedures..." placeholderTextColor="#8A94A6" style={styles.search} />
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Service categories</Text><Text style={styles.sectionHint}>{serviceResults.length} shown</Text></View>
               <View style={styles.langTabs}>
                 {[{ id: 'All', title: 'All' }, ...SERVICE_CATEGORIES.map((c) => ({ id: c.id, title: c.title.split(' ')[0] }))].map((tab) => (
                   <TouchableOpacity key={tab.id} style={[styles.langTab, serviceId === tab.id && styles.langTabActive]} onPress={() => setServiceId(tab.id)}>
@@ -921,7 +1037,13 @@ export default function App() {
                 ))}
               </View>
 
-              {SERVICE_CATEGORIES.filter((cat) => serviceId === 'All' || cat.id === serviceId).map((cat) => (
+              {serviceResults.filter((cat) => serviceId === 'All' || cat.id === serviceId).length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>⌕</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching services</Text>
+                  <Text style={styles.uploadEmptyDesc}>Try a different keyword or reset the category tab to All.</Text>
+                </View>
+              ) : serviceResults.filter((cat) => serviceId === 'All' || cat.id === serviceId).map((cat) => (
                 <View key={cat.id}>
                   <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{cat.title}</Text><Text style={styles.sectionHint}>{cat.services.length} services</Text></View>
                   <View style={styles.checklistCard}>
@@ -1120,8 +1242,15 @@ export default function App() {
                   <Text style={styles.langSelectedValue}>{requiredDoc.title}</Text>
                 </View>
               </View>
-              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Categories</Text><Text style={styles.sectionHint}>{CATEGORIES.length} available</Text></View>
-              {CATEGORIES.map((cat) => { const active = cat.id === selectedCategory.id; return (
+              <TextInput value={categoryQuery} onChangeText={setCategoryQuery} placeholder="Search document categories..." placeholderTextColor="#8A94A6" style={styles.search} />
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Categories</Text><Text style={styles.sectionHint}>{categoryResults.length} shown</Text></View>
+              {categoryResults.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>⌕</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching categories</Text>
+                  <Text style={styles.uploadEmptyDesc}>Try a different word such as birth, marriage, or education.</Text>
+                </View>
+              ) : categoryResults.map((cat) => { const active = cat.id === selectedCategory.id; return (
                 <TouchableOpacity key={cat.id} style={[styles.categoryCard, active && { borderColor: cat.color, backgroundColor: '#FFFFFF' }]} activeOpacity={0.9} onPress={() => chooseCategory(cat)}>
                   <View style={[styles.categoryIcon, { backgroundColor: cat.tint }]}><Text style={[styles.categoryIconText, { color: cat.color }]}>{cat.icon}</Text></View>
                   <View style={{ flex: 1 }}>
@@ -1996,7 +2125,8 @@ const styles = StyleSheet.create({
   guideNavRow:{flexDirection:'row',gap:10,marginTop:16}, guideNavBtn:{flex:1,paddingVertical:12,borderRadius:12,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, guideNavBtnDisabled:{opacity:0.5}, guideNavBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, guideNavBtnTextDisabled:{color:'#8A94A6'},
   guideOverviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, guideOverviewIcon:{width:36,height:36,borderRadius:11,alignItems:'center',justifyContent:'center'}, guideOverviewIconText:{fontSize:17,fontWeight:'800'},
   notifBanner:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#F6D7B0',marginBottom:20,shadowColor:'#C2650A',shadowOpacity:0.06,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifBannerClear:{borderColor:'#BBF7D0',backgroundColor:'#F0FDF4'}, notifBannerTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, notifBannerIcon:{width:40,height:40,borderRadius:12,alignItems:'center',justifyContent:'center'}, notifBannerIconText:{fontSize:19,fontWeight:'800'}, notifBannerTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:4}, notifBannerMsg:{fontSize:13,color:'#5E6F8D',lineHeight:19}, notifBannerActions:{flexDirection:'row',gap:10,marginTop:12}, notifBannerBtn:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D'}, notifBannerBtnText:{fontSize:12,fontWeight:'800',color:'#C2650A'}, notifBannerDismiss:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#F8FAFD',borderWidth:1,borderColor:'#DCE5F0'}, notifBannerDismissText:{fontSize:12,fontWeight:'700',color:'#64748B'},
-  headerRight:{flexDirection:'row',alignItems:'center',gap:8}, notifBell:{width:38,height:38,borderRadius:12,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D',alignItems:'center',justifyContent:'center'}, notifBellIcon:{fontSize:18,fontWeight:'800',color:'#C2650A'}, notifBellCount:{position:'absolute',top:-5,right:-5,minWidth:18,height:18,borderRadius:9,backgroundColor:'#DC2626',alignItems:'center',justifyContent:'center',paddingHorizontal:4}, notifBellCountText:{color:'#FFFFFF',fontSize:10,fontWeight:'800'},
+  headerRight:{flexDirection:'row',alignItems:'center',gap:8}, headerSearchBtn:{width:38,height:38,borderRadius:12,backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF',alignItems:'center',justifyContent:'center'}, headerSearchIcon:{fontSize:24,fontWeight:'800',color:'#1D4ED8',lineHeight:26},
+  searchResultCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,flexDirection:'row',alignItems:'center',gap:14,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, searchResultIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, searchResultIconText:{fontSize:20,fontWeight:'800'}, searchResultTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, searchResultTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:3}, searchResultSub:{fontSize:12,color:'#6B778C',lineHeight:18}, notifBell:{width:38,height:38,borderRadius:12,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D',alignItems:'center',justifyContent:'center'}, notifBellIcon:{fontSize:18,fontWeight:'800',color:'#C2650A'}, notifBellCount:{position:'absolute',top:-5,right:-5,minWidth:18,height:18,borderRadius:9,backgroundColor:'#DC2626',alignItems:'center',justifyContent:'center',paddingHorizontal:4}, notifBellCountText:{color:'#FFFFFF',fontSize:10,fontWeight:'800'},
   notifCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifCardTop:{flexDirection:'row',alignItems:'center',gap:12}, notifCardIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'}, notifCardIconText:{fontSize:20,fontWeight:'800'}, notifCardTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, notifCardTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, notifCardMsg:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12}, notifCardActions:{flexDirection:'row',gap:10,marginTop:14}, notifActionBtn:{flex:1,paddingVertical:10,borderRadius:10,alignItems:'center',borderWidth:1,backgroundColor:'#F8FAFD'}, notifActionBtnText:{fontSize:12,fontWeight:'800'}, notifDismissBtn:{paddingVertical:10,paddingHorizontal:14,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, notifDismissBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
