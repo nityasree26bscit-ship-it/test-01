@@ -7,7 +7,18 @@ import 'expo-sqlite/localStorage/install';
 
 const SAVED_CHECKLISTS_KEY = 'transcheck.savedChecklists';
 const DISMISSED_NOTIFICATIONS_KEY = 'transcheck.dismissedNotifications';
+const LANGUAGE_KEY = 'transcheck.languageCode';
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const confirmAction = (title, message, onConfirm, buttonLabel = 'Confirm') => {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`)) onConfirm();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: buttonLabel, style: 'destructive', onPress: onConfirm },
+  ]);
+};
 
 const LANGUAGES = [
   { code: 'hi', name: 'Hindi', native: 'हिन्दी', group: 'Indian' },
@@ -456,7 +467,14 @@ export default function App() {
   const [checked, setChecked] = useState({});
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
   const [requiredDocId, setRequiredDocId] = useState('birth');
-  const [languageCode, setLanguageCode] = useState('en');
+  const [languageCode, setLanguageCodeState] = useState(() => {
+    try {
+      const code = localStorage.getItem(LANGUAGE_KEY);
+      return LANGUAGES.some((l) => l.code === code) ? code : 'en';
+    } catch (_error) {
+      return 'en';
+    }
+  });
   const [langGroup, setLangGroup] = useState('All');
   const [langQuery, setLangQuery] = useState('');
   const [eligibility, setEligibility] = useState({});
@@ -613,7 +631,7 @@ export default function App() {
       subject: supportSubject.trim(),
       message: supportMessage.trim(),
       name: user?.name || 'Reviewer',
-      email: user?.email || 'No email provided',
+      email: settings.showEmail ? (user?.email || 'No email provided') : 'Hidden by privacy setting',
       createdAt: new Date().toLocaleString(),
     };
     const next = [request, ...supportRequests];
@@ -646,22 +664,29 @@ export default function App() {
     setEditingProfile(false);
     setProfileStatus('Profile updated successfully.');
   };
+  const setLanguageCode = (code) => {
+    setLanguageCodeState(code);
+    try { localStorage.setItem(LANGUAGE_KEY, code); } catch (_error) {}
+  };
   const updateSetting = (key, value) => {
     const next = { ...settings, [key]: value };
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch (_error) {}
     setSettings(next);
   };
   const clearChecklistHistory = () => {
-    Alert.alert('Clear saved checklists', 'Delete all saved checklist copies stored on this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { try { localStorage.removeItem(SAVED_CHECKLISTS_KEY); } catch (_error) {} setSavedChecklists([]); setExpandedSavedId(null); setSaveStatus('All saved checklists were deleted.'); } },
-    ]);
+    confirmAction('Clear saved checklists', 'Delete all saved checklist copies stored on this device?', () => {
+      try { localStorage.removeItem(SAVED_CHECKLISTS_KEY); } catch (_error) {}
+      setSavedChecklists([]);
+      setExpandedSavedId(null);
+      setSaveStatus('All saved checklists were deleted.');
+    }, 'Delete');
   };
   const clearSupportHistory = () => {
-    Alert.alert('Clear support requests', 'Delete all support requests stored on this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { try { localStorage.removeItem(SUPPORT_REQUESTS_KEY); } catch (_error) {} setSupportRequests([]); setSupportStatus('All support requests were deleted.'); } },
-    ]);
+    confirmAction('Clear support requests', 'Delete all support requests stored on this device?', () => {
+      try { localStorage.removeItem(SUPPORT_REQUESTS_KEY); } catch (_error) {}
+      setSupportRequests([]);
+      setSupportStatus('All support requests were deleted.');
+    }, 'Delete');
   };
   const toggleItem = (docId, index) => { const key = `${docId}-${index}`; setChecked((p) => ({ ...p, [key]: !p[key] })); };
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
@@ -707,7 +732,14 @@ export default function App() {
     setAuthError('');
     setScreen('home');
   };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setHelpQuery(''); setFaqCategory('All'); setExpandedFaqId(null); setShowSupportForm(false); setSupportSubject(''); setSupportMessage(''); setSupportStatus(''); setSupportRequests([]); setEditingProfile(false); setProfileName(''); setProfileEmail(''); setProfileStatus(''); setScreen('welcome'); };
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(DISMISSED_NOTIFICATIONS_KEY);
+      localStorage.removeItem(SAVED_CHECKLISTS_KEY);
+      localStorage.removeItem(SUPPORT_REQUESTS_KEY);
+    } catch (_error) {}
+    setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setHelpQuery(''); setFaqCategory('All'); setExpandedFaqId(null); setShowSupportForm(false); setSupportSubject(''); setSupportMessage(''); setSupportStatus(''); setSupportRequests([]); setEditingProfile(false); setProfileName(''); setProfileEmail(''); setProfileStatus(''); setScreen('welcome');
+  };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -935,7 +967,7 @@ export default function App() {
     </style></head><body>
       <h1>${escHtml(title)}</h1>
       <p class="meta">Generated: ${escHtml(date)}</p>
-      <p class="meta">User: ${escHtml(user?.name || 'Reviewer')} (${escHtml(user?.email || 'no email')})</p>
+      <p class="meta">User: ${escHtml(user?.name || 'Reviewer')} (${escHtml(settings.showEmail ? (user?.email || 'no email') : 'email hidden')})</p>
       <p class="meta">Preferred language: ${escHtml(selectedLanguage.name)} (${selectedLanguage.native})</p>
       <div class="summary"><div class="pill"><strong>${completed.length}</strong> completed</div><div class="pill"><strong>${pending.length}</strong> pending</div><div class="pill"><strong>${completed.length + pending.length}</strong> total</div></div>
       ${section('Completed Tasks', completed, true, '#047857')}
@@ -950,8 +982,35 @@ export default function App() {
     const pending = entry ? (entry.pending || []) : remainingProgressTasks.map(({ docId, docTitle, index, title: t }) => ({ docId, docTitle, index, title: t }));
     const filteredCompleted = entry ? (entry.type === 'Pending' ? [] : completed) : (saveType === 'Pending' ? [] : completed);
     const filteredPending = entry ? (entry.type === 'Completed' ? [] : pending) : (saveType === 'Completed' ? [] : pending);
+    const html = buildChecklistHtml(title, filteredCompleted, filteredPending);
+    if (Platform.OS === 'web') {
+      try {
+        const win = window.open('', '_blank');
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.onload = () => win.print();
+          setSaveStatus('Print dialog opened. Choose Save as PDF to download your checklist.');
+        } else {
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `${title.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() || 'transcheck-checklist'}.html`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setSaveStatus('Checklist downloaded. Open it in a browser and print to PDF.');
+        }
+      } catch (_error) {
+        setSaveStatus('Could not prepare the checklist download. Please try again.');
+      }
+      return;
+    }
     try {
-      const { uri } = await Print.printToFileAsync({ html: buildChecklistHtml(title, filteredCompleted, filteredPending) });
+      const { uri } = await Print.printToFileAsync({ html });
       await shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf', dialogTitle: 'Download checklist PDF' });
     } catch (error) {
       Alert.alert('Download failed', error?.message || 'Could not create the PDF. Please try again.');
@@ -1133,7 +1192,7 @@ export default function App() {
                 <Row label="Preferred language" value={selectedLanguage.name} last />
               </View>
               <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={() => { startEditingProfile(); setScreen('profile'); }}><Text style={styles.secondaryBtnText}>Edit Profile Information</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={() => Alert.alert('Log out', 'Are you sure you want to log out?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log Out', style: 'destructive', onPress: handleLogout }])}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={() => confirmAction('Log out', 'Are you sure you want to log out?', handleLogout, 'Log Out')}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
             </>
           )}
 
@@ -1186,7 +1245,7 @@ export default function App() {
                 <Text style={styles.faqSupportIntro}>Need help with a document or a checklist? Send your question and include the document type and the step where you got stuck.</Text>
                 <View style={styles.faqSupportInfo}>
                   <Row label="Name" value={user?.name || 'Reviewer'} />
-                  <Row label="Email" value={user?.email || 'No email provided'} last />
+                  <Row label="Email" value={settings.showEmail ? (user?.email || 'No email provided') : 'Hidden by privacy setting'} last />
                 </View>
                 {supportStatus ? <Text style={[styles.saveStatusText, supportStatus.startsWith('Could not') || supportStatus.startsWith('Please') ? styles.saveStatusTextErr : styles.saveStatusTextOk]}>{supportStatus}</Text> : null}
                 {showSupportForm ? (
@@ -1518,6 +1577,13 @@ export default function App() {
               </View>
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Document types</Text><Text style={styles.sectionHint}>Select a document to review</Text></View>
               <TextInput value={query} onChangeText={setQuery} placeholder="Search document or checklist item..." placeholderTextColor="#8A94A6" style={styles.search} />
+              {filteredDocs.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>⌕</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching documents</Text>
+                  <Text style={styles.uploadEmptyDesc}>No documents or checklist items match &quot;{query.trim()}&quot;. Try another search term.</Text>
+                </View>
+              ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.docRow}>
                 {filteredDocs.map((doc) => { const active = doc.id === selected.id; const docDone = doc.items.filter((_, i) => checked[`${doc.id}-${i}`]).length; return (
                   <TouchableOpacity key={doc.id} activeOpacity={0.85} onPress={() => setSelectedId(doc.id)} style={[styles.docCard, active && { borderColor: doc.color, backgroundColor: '#FFFFFF' }]}>
@@ -1526,6 +1592,7 @@ export default function App() {
                     {active && <View style={[styles.activeBar, { backgroundColor: doc.color }]} />}
                   </TouchableOpacity> ); })}
               </ScrollView>
+              )}
               <View style={styles.infoCard}>
                 <View style={styles.infoHeader}>
                   <View style={[styles.infoIcon, { backgroundColor: selected.tint }]}><Text style={styles.infoIconText}>i</Text></View>
@@ -2318,6 +2385,13 @@ export default function App() {
                   </TouchableOpacity>
                 ))}
               </View>
+              {filteredLanguages.length === 0 ? (
+                <View style={[styles.uploadEmptyCard, { marginBottom: 18 }]}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>◎</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching languages</Text>
+                  <Text style={styles.uploadEmptyDesc}>Try searching by another name or switch the category tab to All.</Text>
+                </View>
+              ) : (
               <View style={styles.langGrid}>
                 {filteredLanguages.map((lang) => { const active = lang.code === languageCode; return (
                   <TouchableOpacity key={lang.code} style={[styles.langCard, active && styles.langCardActive]} activeOpacity={0.9} onPress={() => setLanguageCode(lang.code)}>
@@ -2330,6 +2404,7 @@ export default function App() {
                   </TouchableOpacity>
                 ); })}
               </View>
+              )}
               <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={() => setScreen('profile')}><Text style={styles.primaryBtnText}>Save & Continue</Text></TouchableOpacity>
             </>
           )}
@@ -2404,7 +2479,7 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Change Language" desc={`Current: ${selectedLanguage.name}. Tap to pick another language.`} onPress={openLanguage} />
               <ServiceCard icon="⚙" iconBg="#EEF2F7" iconColor="#334155" title="Settings" desc="Manage language, notifications, privacy, and your account." onPress={() => { setProfileStatus(''); setScreen('settings'); }} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc="Read frequently asked questions or contact support." onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
-              <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={handleLogout}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={() => confirmAction('Log out', 'Are you sure you want to log out?', handleLogout, 'Log Out')}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
             </>
           )}
 
