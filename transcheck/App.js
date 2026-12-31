@@ -146,6 +146,71 @@ const VERIFICATION_STEPS = [
   { id: 'copies', title: 'Keep copies for your records', desc: 'Save a copy of the original and the certified translation before submitting.' },
 ];
 
+const SERVICE_CATEGORIES = [
+  {
+    id: 'identity',
+    title: 'Identity & travel documents',
+    subtitle: 'Passports, national IDs, and civil records',
+    icon: '▤',
+    color: '#1D4ED8',
+    tint: '#EAF2FF',
+    services: [
+      { title: 'Passport translation', desc: 'Translate identity pages, stamps, endorsements, and visa notes while keeping names, dates, and passport numbers exact.' },
+      { title: 'Birth certificate translation', desc: 'Translate full names, date and place of birth, parents\' details, registration numbers, and official seals.' },
+      { title: 'Marriage certificate translation', desc: 'Translate both parties\' names, marriage date and place, witnesses or officiant, and registration annotations.' },
+    ],
+    procedure: [
+      'Provide a clear scan or copy of every page, including stamps and back sides.',
+      'Confirm the target language and the office that will receive the translation.',
+      'Verify names, dates, and numbers against the official ID before finalizing.',
+      'Attach the signed translator certification statement when required.',
+    ],
+  },
+  {
+    id: 'education',
+    title: 'Educational documents',
+    subtitle: 'Diplomas, degrees, and transcripts',
+    icon: '✦',
+    color: '#B45309',
+    tint: '#FFFBEB',
+    services: [
+      { title: 'Diploma & degree translation', desc: 'Translate institution names, degree titles, majors, honors, and dates exactly as printed.' },
+      { title: 'Transcript & mark sheet translation', desc: 'Translate course names, grades, credits, and any grading scale or legend on the record.' },
+    ],
+    procedure: [
+      'Include all pages and back sides that carry grades, notes, or seals.',
+      'Supply the grading scale or legend if the receiving institution asks for it.',
+      'Keep course titles, dates, and grades in the same order as the original.',
+      'Request certification if the school, employer, or visa office requires it.',
+    ],
+  },
+  {
+    id: 'immigration',
+    title: 'Immigration & official forms',
+    subtitle: 'Visa, residency, and government paperwork',
+    icon: '✓',
+    color: '#047857',
+    tint: '#ECFDF5',
+    services: [
+      { title: 'Immigration & visa form translation', desc: 'Translate form titles, questions, labels, checkboxes, stamps, and handwritten notes without altering personal data.' },
+      { title: 'Supporting official letters', desc: 'Translate notices, invitations, and requests that explain the purpose of the application.' },
+    ],
+    procedure: [
+      'Submit completed forms and supporting letters together for consistency.',
+      'Copy names, addresses, phone numbers, and ID numbers exactly as shown.',
+      'Describe stamps, checkmarks, and handwritten notes clearly.',
+      'Check the receiving office\'s format, notarization, or attestation rules.',
+    ],
+  },
+];
+
+const SERVICE_STEPS = [
+  { title: 'Submit your documents', desc: 'Share clear copies of every page and tell us the target language and purpose.' },
+  { title: 'Confirm requirements', desc: 'Check eligibility, required documents, and any office-specific formatting rules.' },
+  { title: 'Verify the translation', desc: 'Compare names, dates, numbers, seals, and layout against the original document.' },
+  { title: 'Receive certified copy', desc: 'Get the signed certification statement and keep copies of the original and translation.' },
+];
+
 const ASSESSMENT_SECTIONS = [
   {
     id: 'readiness',
@@ -250,6 +315,7 @@ export default function App() {
   const [assessmentTab, setAssessmentTab] = useState('requirements');
   const [missingFilter, setMissingFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
+  const [serviceId, setServiceId] = useState(SERVICE_CATEGORIES[0].id);
   const [savedChecklists, setSavedChecklists] = useState(() => {
     try {
       const raw = localStorage.getItem(SAVED_CHECKLISTS_KEY);
@@ -562,6 +628,7 @@ export default function App() {
                 </View>
               </View>
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
+              <ServiceCard icon="▤" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Service Information" desc="Browse public document translation services and their procedures." onPress={() => setScreen('serviceInformation')} />
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
               <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
@@ -577,6 +644,88 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
+            </>
+          )}
+
+          {screen === 'serviceInformation' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Service Information</Text>
+                <Text style={styles.dashWelcome}>Translation services</Text>
+                <Text style={styles.dashSub}>Explore the public document translation services we offer and follow the procedure for each category.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Preferred language</Text>
+                  <Text style={styles.langSelectedValue}>{selectedLanguage.name} · {selectedLanguage.native}</Text>
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{SERVICE_CATEGORIES.length}</Text><Text style={styles.reqDocsCountLabel}>Categories</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{SERVICE_CATEGORIES.reduce((s, c) => s + c.services.length, 0)}</Text><Text style={styles.reqDocsCountLabel}>Services</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{SERVICE_STEPS.length}</Text><Text style={styles.reqDocsCountLabel}>Steps</Text></View>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Service categories</Text><Text style={styles.sectionHint}>Tap a category</Text></View>
+              <View style={styles.langTabs}>
+                {[{ id: 'All', title: 'All' }, ...SERVICE_CATEGORIES.map((c) => ({ id: c.id, title: c.title.split(' ')[0] }))].map((tab) => (
+                  <TouchableOpacity key={tab.id} style={[styles.langTab, serviceId === tab.id && styles.langTabActive]} onPress={() => setServiceId(tab.id)}>
+                    <Text style={[styles.langTabText, serviceId === tab.id && styles.langTabTextActive]}>{tab.title}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {SERVICE_CATEGORIES.filter((cat) => serviceId === 'All' || cat.id === serviceId).map((cat) => (
+                <View key={cat.id}>
+                  <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{cat.title}</Text><Text style={styles.sectionHint}>{cat.services.length} services</Text></View>
+                  <View style={styles.checklistCard}>
+                    <View style={styles.assessSectionHeader}>
+                      <View style={[styles.assessSectionIcon, { backgroundColor: cat.tint }]}><Text style={[styles.assessSectionIconText, { color: cat.color }]}>{cat.icon}</Text></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.assessSectionTitle}>{cat.title}</Text>
+                        <Text style={styles.assessSectionSub}>{cat.subtitle}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.divider} />
+                    {cat.services.map((svc, index) => (
+                      <View key={svc.title} style={[styles.itemRow, index === cat.services.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={[styles.reqRuleNum, { backgroundColor: cat.tint }]}><Text style={[styles.reqRuleNumText, { color: cat.color }]}>{index + 1}</Text></View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.eligItemTitle}>{svc.title}</Text>
+                          <Text style={styles.eligItemDesc}>{svc.desc}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Procedure · {cat.title}</Text><Text style={styles.sectionHint}>{cat.procedure.length} steps</Text></View>
+                  <View style={styles.checklistCard}>
+                    {cat.procedure.map((step, index) => (
+                      <View key={step} style={[styles.itemRow, index === cat.procedure.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={[styles.reqRuleNum, { backgroundColor: cat.tint }]}><Text style={[styles.reqRuleNumText, { color: cat.color }]}>{index + 1}</Text></View>
+                        <Text style={styles.itemText}>{step}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ))}
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>How a translation request works</Text><Text style={styles.sectionHint}>{SERVICE_STEPS.length} steps</Text></View>
+              <View style={styles.checklistCard}>
+                {SERVICE_STEPS.map((step, index) => (
+                  <View key={step.title} style={[styles.itemRow, index === SERVICE_STEPS.length - 1 && { borderBottomWidth: 0 }]}>
+                    <View style={styles.reqRuleNum}><Text style={styles.reqRuleNumText}>{index + 1}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.eligItemTitle}>{step.title}</Text>
+                      <Text style={styles.eligItemDesc}>{step.desc}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Before you submit</Text>
+                <Text style={styles.noteText}>Requirements can differ between offices and countries. Confirm the target language, certification, and any notarization or attestation rules with the receiving office before sending your documents.</Text>
+              </View>
+              <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('checklist')}><Text style={styles.primaryBtnText}>Open Translation Checklist</Text></TouchableOpacity>
             </>
           )}
 
