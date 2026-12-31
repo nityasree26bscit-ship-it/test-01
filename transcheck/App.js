@@ -211,6 +211,87 @@ const SERVICE_STEPS = [
   { title: 'Receive certified copy', desc: 'Get the signed certification statement and keep copies of the original and translation.' },
 ];
 
+const PROCESS_GUIDE = [
+  {
+    id: 'prepare',
+    title: 'Prepare your document',
+    icon: '▤',
+    color: '#1D4ED8',
+    tint: '#EAF2FF',
+    short: 'Gather a clear, complete copy of every page.',
+    steps: [
+      'Collect the original document or a clear, readable copy.',
+      'Include every page, including the back side if it has writing.',
+      'Check that names, dates, stamps, and seals can be read easily.',
+    ],
+  },
+  {
+    id: 'language',
+    title: 'Choose the target language',
+    icon: '◎',
+    color: '#6D4CC2',
+    tint: '#F5F1FF',
+    short: 'Confirm the language the receiving office asks for.',
+    steps: [
+      'Pick the language from the Language Selection screen.',
+      'Ask the office, school, or visa center which language they accept.',
+      'Note if they need a specific spelling or format for names.',
+    ],
+  },
+  {
+    id: 'checklist',
+    title: 'Run the checklist',
+    icon: '☑',
+    color: '#047857',
+    tint: '#ECFDF5',
+    short: 'Verify each item for your document type.',
+    steps: [
+      'Open the Translation Checklist and select your document type.',
+      'Tap each item as you confirm it against the original.',
+      'Review Missing Actions and Priority Checklist for anything left.',
+    ],
+  },
+  {
+    id: 'translate',
+    title: 'Translate accurately',
+    icon: '✎',
+    color: '#C2650A',
+    tint: '#FFF5EA',
+    short: 'Keep names, numbers, and layout true to the original.',
+    steps: [
+      'Copy names, dates, ID numbers, and amounts exactly as printed.',
+      'Describe stamps, seals, signatures, and handwritten notes.',
+      'Keep headings, tables, and field order close to the original.',
+    ],
+  },
+  {
+    id: 'certify',
+    title: 'Certify the translation',
+    icon: '✓',
+    color: '#047857',
+    tint: '#ECFDF5',
+    short: 'Add the signed translator statement when needed.',
+    steps: [
+      'Include a signed statement confirming accuracy and completeness.',
+      'Check that the translator name, signature, and date are present.',
+      'Ask if the office needs notarization, attestation, or a stamp.',
+    ],
+  },
+  {
+    id: 'submit',
+    title: 'Review and submit',
+    icon: '↑',
+    color: '#1D4ED8',
+    tint: '#EAF2FF',
+    short: 'Do a final check and keep copies for your records.',
+    steps: [
+      'Compare every page, stamp, and note with the original.',
+      'Use the Assessment Summary to confirm nothing is missing.',
+      'Save a copy of both the original and the certified translation.',
+    ],
+  },
+];
+
 const ASSESSMENT_SECTIONS = [
   {
     id: 'readiness',
@@ -316,6 +397,7 @@ export default function App() {
   const [missingFilter, setMissingFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [serviceId, setServiceId] = useState(SERVICE_CATEGORIES[0].id);
+  const [guideStep, setGuideStep] = useState(0);
   const [savedChecklists, setSavedChecklists] = useState(() => {
     try {
       const raw = localStorage.getItem(SAVED_CHECKLISTS_KEY);
@@ -629,6 +711,7 @@ export default function App() {
               </View>
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
               <ServiceCard icon="▤" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Service Information" desc="Browse public document translation services and their procedures." onPress={() => setScreen('serviceInformation')} />
+              <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Process Guide" desc="Follow a step-by-step guide to translate your public document." onPress={() => { setGuideStep(0); setScreen('processGuide'); }} />
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
               <ServiceCard icon="☑" iconBg="#ECFDF5" iconColor="#047857" title="Checklist Assessment" desc={`Confirm requirements and view your assessment summary (${assessmentConfirmed}/${assessmentTotal} confirmed).`} onPress={() => setScreen('assessment')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
@@ -728,6 +811,88 @@ export default function App() {
               <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('checklist')}><Text style={styles.primaryBtnText}>Open Translation Checklist</Text></TouchableOpacity>
             </>
           )}
+
+          {screen === 'processGuide' && (() => {
+            const activeStep = PROCESS_GUIDE[guideStep] || PROCESS_GUIDE[0];
+            return (
+              <>
+                <View style={styles.dashboardHero}>
+                  <Text style={styles.dashEyebrow}>Process Guide</Text>
+                  <Text style={styles.dashWelcome}>Step by step</Text>
+                  <Text style={styles.dashSub}>A simple guide to preparing, checking, certifying, and submitting your translated public document.</Text>
+                  <View style={styles.langSelectedBar}>
+                    <Text style={styles.langSelectedLabel}>Current step</Text>
+                    <Text style={styles.langSelectedValue}>{guideStep + 1} of {PROCESS_GUIDE.length} · {activeStep.title}</Text>
+                  </View>
+                  <View style={[styles.reqDocsTrack, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                    <View style={[styles.reqDocsTrackFill, { width: `${Math.round(((guideStep + 1) / PROCESS_GUIDE.length) * 100)}%` }]} />
+                  </View>
+                </View>
+
+                <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>The translation process</Text><Text style={styles.sectionHint}>Tap a step</Text></View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.guideRail}>
+                  {PROCESS_GUIDE.map((step, index) => {
+                    const active = index === guideStep;
+                    return (
+                      <TouchableOpacity key={step.id} activeOpacity={0.9} onPress={() => setGuideStep(index)} style={[styles.guideRailItem, active && { borderColor: step.color, backgroundColor: step.tint }]}>
+                        <View style={[styles.guideRailIcon, { backgroundColor: active ? step.color : step.tint }]}>
+                          <Text style={[styles.guideRailIconText, { color: active ? '#FFFFFF' : step.color }]}>{step.icon}</Text>
+                        </View>
+                        <Text style={[styles.guideRailNum, active && { color: step.color }]}>Step {index + 1}</Text>
+                        <Text style={[styles.guideRailTitle, active && { color: step.color }]} numberOfLines={2}>{step.title}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <View style={styles.checklistCard}>
+                  <View style={styles.assessSectionHeader}>
+                    <View style={[styles.guideStepIcon, { backgroundColor: activeStep.tint }]}><Text style={[styles.guideStepIconText, { color: activeStep.color }]}>{activeStep.icon}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.guideStepLabel, { color: activeStep.color }]}>Step {guideStep + 1} of {PROCESS_GUIDE.length}</Text>
+                      <Text style={styles.guideStepTitle}>{activeStep.title}</Text>
+                      <Text style={styles.guideStepShort}>{activeStep.short}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.divider} />
+                  {activeStep.steps.map((instruction, index) => (
+                    <View key={instruction} style={[styles.itemRow, index === activeStep.steps.length - 1 && { borderBottomWidth: 0 }]}>
+                      <View style={[styles.reqRuleNum, { backgroundColor: activeStep.tint }]}><Text style={[styles.reqRuleNumText, { color: activeStep.color }]}>{index + 1}</Text></View>
+                      <Text style={styles.itemText}>{instruction}</Text>
+                    </View>
+                  ))}
+                  <View style={styles.guideNavRow}>
+                    <TouchableOpacity style={[styles.guideNavBtn, guideStep === 0 && styles.guideNavBtnDisabled]} activeOpacity={0.8} disabled={guideStep === 0} onPress={() => setGuideStep((s) => Math.max(0, s - 1))}>
+                      <Text style={[styles.guideNavBtnText, guideStep === 0 && styles.guideNavBtnTextDisabled]}>← Previous</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.guideNavBtn, { backgroundColor: activeStep.color, borderColor: activeStep.color }]} activeOpacity={0.8} onPress={() => setGuideStep((s) => Math.min(PROCESS_GUIDE.length - 1, s + 1))}>
+                      <Text style={[styles.guideNavBtnText, { color: '#FFFFFF' }]}>{guideStep === PROCESS_GUIDE.length - 1 ? 'Finished ✓' : 'Next →'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>All steps at a glance</Text><Text style={styles.sectionHint}>{PROCESS_GUIDE.length} steps</Text></View>
+                <View style={styles.checklistCard}>
+                  {PROCESS_GUIDE.map((step, index) => (
+                    <TouchableOpacity key={step.id} activeOpacity={0.8} onPress={() => setGuideStep(index)} style={[styles.guideOverviewRow, index === PROCESS_GUIDE.length - 1 && { borderBottomWidth: 0 }]}>
+                      <View style={[styles.guideOverviewIcon, { backgroundColor: step.tint }]}><Text style={[styles.guideOverviewIconText, { color: step.color }]}>{step.icon}</Text></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.eligItemTitle}>{index + 1}. {step.title}</Text>
+                        <Text style={styles.eligItemDesc}>{step.short}</Text>
+                      </View>
+                      <Text style={styles.serviceArrow}>›</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <View style={styles.noteBox}>
+                  <Text style={styles.noteTitle}>Simple reminder</Text>
+                  <Text style={styles.noteText}>Always confirm the rules of the receiving office for language, certification, and format before you submit your translation.</Text>
+                </View>
+                <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('checklist')}><Text style={styles.primaryBtnText}>Start the Checklist</Text></TouchableOpacity>
+              </>
+            );
+          })()}
 
           {screen === 'checklist' && (
             <>
@@ -1661,5 +1826,9 @@ const styles = StyleSheet.create({
   prioStartBtn:{alignSelf:'flex-start',marginTop:10,paddingVertical:8,paddingHorizontal:14,borderRadius:10,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#FECACA'}, prioStartBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, prioTabHigh:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5'}, prioTabTextHigh:{color:'#DC2626'}, prioTabMedium:{backgroundColor:'#FFF3E4',borderColor:'#FCD34D'}, prioTabTextMedium:{color:'#C2650A'}, prioTabLow:{backgroundColor:'#EAF2FF',borderColor:'#93B4F5'}, prioTabTextLow:{color:'#1D4ED8'}, prioGroupTitle:{flexDirection:'row',alignItems:'center',gap:8}, prioGroupDot:{width:10,height:10,borderRadius:5},
   progTaskRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, progTaskBadgeDone:{width:30,height:30,borderRadius:10,backgroundColor:'#DCFCE7',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextDone:{fontSize:15,fontWeight:'800',color:'#047857'}, progTaskBadgeRemaining:{width:30,height:30,borderRadius:10,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextRemaining:{fontSize:15,fontWeight:'800',color:'#C2650A'}, progTaskTitle:{fontSize:14,fontWeight:'700',color:'#24344A',lineHeight:20}, progTaskMeta:{fontSize:12,color:'#6B778C',marginTop:3,fontWeight:'600'}, progTaskBtn:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, progTaskBtnText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, progTaskBtnDone:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#A7F3D0',backgroundColor:'#ECFDF5'}, progTaskBtnTextDone:{fontSize:12,fontWeight:'800',color:'#047857'},
   saveStatusText:{fontSize:13,fontWeight:'600',lineHeight:19,marginBottom:12,paddingHorizontal:4}, saveStatusTextOk:{color:'#047857'}, saveStatusTextErr:{color:'#DC2626'}, savedTop:{flexDirection:'row',alignItems:'center',gap:12}, savedTypeBadge:{paddingHorizontal:10,paddingVertical:6,borderRadius:10,backgroundColor:'#F5F1FF',borderWidth:1,borderColor:'#DDD6FE'}, savedTypeText:{fontSize:10,fontWeight:'800',color:'#6D4CC2'}, savedTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:3}, savedMeta:{fontSize:12,color:'#6B778C',fontWeight:'600'}, savedCounts:{fontSize:13,color:'#4A5A72',fontWeight:'700',marginTop:12}, savedActions:{flexDirection:'row',gap:8,marginTop:12}, savedActionBtn:{flex:1,paddingVertical:9,borderRadius:10,alignItems:'center',backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF'}, savedActionBtnText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, savedActionDanger:{paddingVertical:9,paddingHorizontal:12,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, savedActionDangerText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, savedTaskList:{marginTop:14,paddingTop:12,borderTopWidth:1,borderTopColor:'#F2F5F9'}, savedSectionLabel:{fontSize:12,fontWeight:'800',textTransform:'uppercase',letterSpacing:0.6,marginBottom:8}, savedTaskRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, savedTaskBadgeDone:{width:26,height:26,borderRadius:8,backgroundColor:'#DCFCE7',alignItems:'center',justifyContent:'center'}, savedTaskBadgeTextDone:{fontSize:13,fontWeight:'800',color:'#047857'}, savedTaskBadgePending:{width:26,height:26,borderRadius:8,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, savedTaskBadgeTextPending:{fontSize:13,fontWeight:'800',color:'#C2650A'}, savedTaskText:{fontSize:13,fontWeight:'700',color:'#24344A',lineHeight:18}, savedTaskMeta:{fontSize:11,color:'#6B778C',marginTop:2,fontWeight:'600'},
+  guideRail:{gap:10,paddingBottom:6}, guideRailItem:{width:124,backgroundColor:'#FFFFFF',borderRadius:18,padding:12,borderWidth:1,borderColor:'#E6EBF2',alignItems:'center'}, guideRailIcon:{width:40,height:40,borderRadius:13,alignItems:'center',justifyContent:'center',marginBottom:8}, guideRailIconText:{fontSize:19,fontWeight:'800'}, guideRailNum:{fontSize:10,fontWeight:'800',color:'#7A879A',textTransform:'uppercase',letterSpacing:0.6,marginBottom:3}, guideRailTitle:{fontSize:12,fontWeight:'800',color:'#24344A',textAlign:'center',lineHeight:17,minHeight:34},
+  guideStepIcon:{width:52,height:52,borderRadius:16,alignItems:'center',justifyContent:'center'}, guideStepIconText:{fontSize:24,fontWeight:'800'}, guideStepLabel:{fontSize:11,fontWeight:'800',textTransform:'uppercase',letterSpacing:0.8,marginBottom:3}, guideStepTitle:{fontSize:21,fontWeight:'800',color:'#142033',marginBottom:4}, guideStepShort:{fontSize:13,color:'#5F6C80',lineHeight:19},
+  guideNavRow:{flexDirection:'row',gap:10,marginTop:16}, guideNavBtn:{flex:1,paddingVertical:12,borderRadius:12,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, guideNavBtnDisabled:{opacity:0.5}, guideNavBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, guideNavBtnTextDisabled:{color:'#8A94A6'},
+  guideOverviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, guideOverviewIcon:{width:36,height:36,borderRadius:11,alignItems:'center',justifyContent:'center'}, guideOverviewIconText:{fontSize:17,fontWeight:'800'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
