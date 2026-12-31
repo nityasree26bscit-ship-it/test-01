@@ -6,6 +6,7 @@ import { shareAsync } from 'expo-sharing';
 import 'expo-sqlite/localStorage/install';
 
 const SAVED_CHECKLISTS_KEY = 'transcheck.savedChecklists';
+const DISMISSED_NOTIFICATIONS_KEY = 'transcheck.dismissedNotifications';
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const LANGUAGES = [
@@ -398,6 +399,16 @@ export default function App() {
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [serviceId, setServiceId] = useState(SERVICE_CATEGORIES[0].id);
   const [guideStep, setGuideStep] = useState(0);
+  const [notificationFilter, setNotificationFilter] = useState('All');
+  const [dismissedNotifications, setDismissedNotifications] = useState(() => {
+    try {
+      const raw = localStorage.getItem(DISMISSED_NOTIFICATIONS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+      return [];
+    }
+  });
   const [savedChecklists, setSavedChecklists] = useState(() => {
     try {
       const raw = localStorage.getItem(SAVED_CHECKLISTS_KEY);
@@ -448,7 +459,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -545,6 +556,75 @@ export default function App() {
     if (action.kind === 'required') setRequiredDocStatus(action.id, 'completed');
   };
   const openMissingAction = (action) => { if (action.kind === 'checklist') setSelectedId(action.docId); setScreen(action.screen); };
+
+  const pendingChecklistByDoc = DOCUMENTS.map((doc) => ({
+    doc,
+    count: doc.items.filter((_, i) => !checked[`${doc.id}-${i}`]).length,
+  })).filter((item) => item.count > 0);
+  const allReminders = [
+    ...pendingChecklistByDoc.map(({ doc, count }) => ({
+      key: `checklist-${doc.id}`,
+      category: 'Checklist',
+      icon: '☑',
+      color: '#1D4ED8',
+      tint: '#EAF2FF',
+      title: `${doc.title}: ${count} task${count === 1 ? '' : 's'} pending`,
+      message: `Reminder: ${count} of ${doc.items.length} checklist items for ${doc.title} are still unchecked. Open the checklist and confirm each item against the original document.`,
+      screen: 'checklist',
+      docId: doc.id,
+      actionLabel: 'Open Checklist',
+    })),
+    ...(missingEligibilityActions.length > 0 ? [{
+      key: 'eligibility',
+      category: 'Requirements',
+      icon: '!',
+      color: '#C2650A',
+      tint: '#FFF5EA',
+      title: `Eligibility: ${missingEligibilityActions.length} requirement${missingEligibilityActions.length === 1 ? '' : 's'} unconfirmed`,
+      message: `Reminder: Confirm ${missingEligibilityActions.length} basic eligibility requirement${missingEligibilityActions.length === 1 ? '' : 's'}, such as document readability and target language, before continuing.`,
+      screen: 'eligibility',
+      actionLabel: 'Check Eligibility',
+    }] : []),
+    ...(missingRequiredDocActions.length > 0 ? [{
+      key: 'required',
+      category: 'Requirements',
+      icon: '▤',
+      color: '#DC2626',
+      tint: '#FEF2F2',
+      title: `Required documents: ${missingRequiredDocActions.length} incomplete`,
+      message: `Reminder: ${missingRequiredDocActions.length} required document${missingRequiredDocActions.length === 1 ? '' : 's'} are not marked as completed. Collect them and tap Completed in Required Documents.`,
+      screen: 'requiredDocuments',
+      actionLabel: 'View Documents',
+    }] : []),
+    ...(priorityCounts.High > 0 ? [{
+      key: 'priority',
+      category: 'Requirements',
+      icon: '▲',
+      color: '#DC2626',
+      tint: '#FEE2E2',
+      title: `${priorityCounts.High} high priority action${priorityCounts.High === 1 ? '' : 's'} need attention`,
+      message: `Reminder: Finish the ${priorityCounts.High} high priority item${priorityCounts.High === 1 ? '' : 's'} first, including names, dates, numbers, and certification details.`,
+      screen: 'priorityChecklist',
+      actionLabel: 'See Priorities',
+    }] : []),
+  ];
+  const activeNotifications = allReminders.filter((n) => !dismissedNotifications.includes(n.key));
+  const filteredNotifications = notificationFilter === 'All' ? activeNotifications : activeNotifications.filter((n) => n.category === notificationFilter);
+  const openNotification = (item) => { if (item.docId) setSelectedId(item.docId); setScreen(item.screen); };
+  const dismissNotification = (key) => {
+    const next = Array.from(new Set([...dismissedNotifications, key]));
+    try { localStorage.setItem(DISMISSED_NOTIFICATIONS_KEY, JSON.stringify(next)); } catch (_error) {}
+    setDismissedNotifications(next);
+  };
+  const clearDismissedNotifications = () => {
+    try { localStorage.removeItem(DISMISSED_NOTIFICATIONS_KEY); } catch (_error) {}
+    setDismissedNotifications([]);
+  };
+  const dismissAllNotifications = () => {
+    const next = allReminders.map((n) => n.key);
+    try { localStorage.setItem(DISMISSED_NOTIFICATIONS_KEY, JSON.stringify(next)); } catch (_error) {}
+    setDismissedNotifications(next);
+  };
   const storeSavedChecklists = (list) => {
     try {
       localStorage.setItem(SAVED_CHECKLISTS_KEY, JSON.stringify(list));
@@ -695,7 +775,15 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View style={styles.brandRow}><View style={styles.logoMark}><Text style={styles.logoMarkText}>T</Text></View><View><Text style={styles.brand}>TransCheck</Text><Text style={styles.tagline}>Public document translation checklist</Text></View></View>
-            <View style={styles.badge}><Text style={styles.badgeText}>Hi, {firstName}</Text></View>
+            <View style={styles.headerRight}>
+              {activeNotifications.length > 0 && (
+                <TouchableOpacity style={styles.notifBell} activeOpacity={0.8} onPress={() => setScreen('notifications')} accessibilityLabel={`${activeNotifications.length} notifications`}>
+                  <Text style={styles.notifBellIcon}>!</Text>
+                  <View style={styles.notifBellCount}><Text style={styles.notifBellCountText}>{activeNotifications.length}</Text></View>
+                </TouchableOpacity>
+              )}
+              <View style={styles.badge}><Text style={styles.badgeText}>Hi, {firstName}</Text></View>
+            </View>
           </View>
 
           {screen === 'home' && (
@@ -709,7 +797,24 @@ export default function App() {
                   <View style={styles.dashStatCard}><Text style={styles.dashStatValue}>{doneItems}/{totalItems}</Text><Text style={styles.dashStatLabel}>Items verified</Text></View>
                 </View>
               </View>
+              <View style={[styles.notifBanner, activeNotifications.length === 0 && styles.notifBannerClear]}>
+                <View style={styles.notifBannerTop}>
+                  <View style={[styles.notifBannerIcon, { backgroundColor: activeNotifications.length === 0 ? '#DCFCE7' : '#FFF3E4' }]}>
+                    <Text style={[styles.notifBannerIconText, { color: activeNotifications.length === 0 ? '#047857' : '#C2650A' }]}>{activeNotifications.length === 0 ? '✓' : '!'}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.notifBannerTitle}>{activeNotifications.length === 0 ? 'All caught up' : `${activeNotifications.length} reminder${activeNotifications.length === 1 ? '' : 's'} waiting`}</Text>
+                    <Text style={styles.notifBannerMsg}>{activeNotifications.length === 0 ? 'No pending checklist activities or incomplete requirements.' : activeNotifications[0].message}</Text>
+                  </View>
+                </View>
+                <View style={styles.notifBannerActions}>
+                  <TouchableOpacity style={styles.notifBannerBtn} activeOpacity={0.8} onPress={() => setScreen('notifications')}><Text style={styles.notifBannerBtnText}>View Notifications</Text></TouchableOpacity>
+                  {activeNotifications.length > 0 && <TouchableOpacity style={styles.notifBannerDismiss} activeOpacity={0.8} onPress={() => dismissNotification(activeNotifications[0].key)}><Text style={styles.notifBannerDismissText}>Dismiss</Text></TouchableOpacity>}
+                </View>
+              </View>
+
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
+              <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Notifications" desc={`Reminders for pending checklist tasks and incomplete requirements (${activeNotifications.length} active).`} onPress={() => setScreen('notifications')} />
               <ServiceCard icon="▤" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Service Information" desc="Browse public document translation services and their procedures." onPress={() => setScreen('serviceInformation')} />
               <ServiceCard icon="☑" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Process Guide" desc="Follow a step-by-step guide to translate your public document." onPress={() => { setGuideStep(0); setScreen('processGuide'); }} />
               <ServiceCard icon="✓" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Translation Checklist" desc="Review step-by-step checks for each public document type." onPress={() => setScreen('checklist')} />
@@ -727,6 +832,66 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
+            </>
+          )}
+
+          {screen === 'notifications' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Notifications</Text>
+                <Text style={styles.dashWelcome}>Stay on track</Text>
+                <Text style={styles.dashSub}>Clear reminders for pending checklist activities and incomplete requirements, updated as you complete each item.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Active reminders</Text>
+                  <Text style={styles.langSelectedValue}>{activeNotifications.length} reminder{activeNotifications.length === 1 ? '' : 's'} · {missingActions.length} action{missingActions.length === 1 ? '' : 's'} to complete</Text>
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{pendingChecklistByDoc.reduce((s, item) => s + item.count, 0)}</Text><Text style={styles.reqDocsCountLabel}>Pending tasks</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={[styles.reqDocsCountValue, { color: '#FDE68A' }]}>{missingEligibilityActions.length + missingRequiredDocActions.length}</Text><Text style={styles.reqDocsCountLabel}>Incomplete reqs</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{dismissedNotifications.filter((key) => allReminders.some((n) => n.key === key)).length}</Text><Text style={styles.reqDocsCountLabel}>Dismissed</Text></View>
+                </View>
+              </View>
+
+              <View style={styles.langTabs}>
+                {['All', 'Checklist', 'Requirements'].map((group) => {
+                  const count = group === 'All' ? activeNotifications.length : activeNotifications.filter((n) => n.category === group).length;
+                  return (
+                    <TouchableOpacity key={group} style={[styles.langTab, notificationFilter === group && styles.langTabActive]} onPress={() => setNotificationFilter(group)}>
+                      <Text style={[styles.langTabText, notificationFilter === group && styles.langTabTextActive]}>{group} ({count})</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {filteredNotifications.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>✓</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>{activeNotifications.length === 0 ? 'No pending reminders' : 'No reminders in this category'}</Text>
+                  <Text style={styles.uploadEmptyDesc}>{activeNotifications.length === 0 ? 'All checklist tasks and requirements are complete. New reminders will appear here when something needs attention.' : 'Check another tab or clear dismissed reminders below.'}</Text>
+                </View>
+              ) : filteredNotifications.map((item) => (
+                <View key={item.key} style={styles.notifCard}>
+                  <View style={styles.notifCardTop}>
+                    <View style={[styles.notifCardIcon, { backgroundColor: item.tint }]}><Text style={[styles.notifCardIconText, { color: item.color }]}>{item.icon}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.notifCardTag, { color: item.color }]}>{item.category.toUpperCase()} REMINDER</Text>
+                      <Text style={styles.notifCardTitle}>{item.title}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.notifCardMsg}>{item.message}</Text>
+                  <View style={styles.notifCardActions}>
+                    <TouchableOpacity style={[styles.notifActionBtn, { borderColor: item.color }]} activeOpacity={0.8} onPress={() => openNotification(item)}><Text style={[styles.notifActionBtnText, { color: item.color }]}>{item.actionLabel} →</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.notifDismissBtn} activeOpacity={0.8} onPress={() => dismissNotification(item.key)}><Text style={styles.notifDismissBtnText}>Dismiss</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>About notifications</Text>
+                <Text style={styles.noteText}>Reminders are generated from your current checklist, eligibility, and required document status. Dismissing a reminder hides it until you reset dismissed reminders, and completed items automatically clear their reminders.</Text>
+              </View>
+              {activeNotifications.length > 0 && <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={dismissAllNotifications}><Text style={styles.secondaryBtnText}>Dismiss All Reminders</Text></TouchableOpacity>}
+              {dismissedNotifications.length > 0 && <TouchableOpacity style={[styles.primaryBtn, { marginTop: 12 }]} activeOpacity={0.9} onPress={clearDismissedNotifications}><Text style={styles.primaryBtnText}>Reset Dismissed Reminders ({dismissedNotifications.length})</Text></TouchableOpacity>}
             </>
           )}
 
@@ -1830,5 +1995,8 @@ const styles = StyleSheet.create({
   guideStepIcon:{width:52,height:52,borderRadius:16,alignItems:'center',justifyContent:'center'}, guideStepIconText:{fontSize:24,fontWeight:'800'}, guideStepLabel:{fontSize:11,fontWeight:'800',textTransform:'uppercase',letterSpacing:0.8,marginBottom:3}, guideStepTitle:{fontSize:21,fontWeight:'800',color:'#142033',marginBottom:4}, guideStepShort:{fontSize:13,color:'#5F6C80',lineHeight:19},
   guideNavRow:{flexDirection:'row',gap:10,marginTop:16}, guideNavBtn:{flex:1,paddingVertical:12,borderRadius:12,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, guideNavBtnDisabled:{opacity:0.5}, guideNavBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, guideNavBtnTextDisabled:{color:'#8A94A6'},
   guideOverviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, guideOverviewIcon:{width:36,height:36,borderRadius:11,alignItems:'center',justifyContent:'center'}, guideOverviewIconText:{fontSize:17,fontWeight:'800'},
+  notifBanner:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#F6D7B0',marginBottom:20,shadowColor:'#C2650A',shadowOpacity:0.06,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifBannerClear:{borderColor:'#BBF7D0',backgroundColor:'#F0FDF4'}, notifBannerTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, notifBannerIcon:{width:40,height:40,borderRadius:12,alignItems:'center',justifyContent:'center'}, notifBannerIconText:{fontSize:19,fontWeight:'800'}, notifBannerTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:4}, notifBannerMsg:{fontSize:13,color:'#5E6F8D',lineHeight:19}, notifBannerActions:{flexDirection:'row',gap:10,marginTop:12}, notifBannerBtn:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D'}, notifBannerBtnText:{fontSize:12,fontWeight:'800',color:'#C2650A'}, notifBannerDismiss:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#F8FAFD',borderWidth:1,borderColor:'#DCE5F0'}, notifBannerDismissText:{fontSize:12,fontWeight:'700',color:'#64748B'},
+  headerRight:{flexDirection:'row',alignItems:'center',gap:8}, notifBell:{width:38,height:38,borderRadius:12,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D',alignItems:'center',justifyContent:'center'}, notifBellIcon:{fontSize:18,fontWeight:'800',color:'#C2650A'}, notifBellCount:{position:'absolute',top:-5,right:-5,minWidth:18,height:18,borderRadius:9,backgroundColor:'#DC2626',alignItems:'center',justifyContent:'center',paddingHorizontal:4}, notifBellCountText:{color:'#FFFFFF',fontSize:10,fontWeight:'800'},
+  notifCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifCardTop:{flexDirection:'row',alignItems:'center',gap:12}, notifCardIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'}, notifCardIconText:{fontSize:20,fontWeight:'800'}, notifCardTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, notifCardTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, notifCardMsg:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12}, notifCardActions:{flexDirection:'row',gap:10,marginTop:14}, notifActionBtn:{flex:1,paddingVertical:10,borderRadius:10,alignItems:'center',borderWidth:1,backgroundColor:'#F8FAFD'}, notifActionBtnText:{fontSize:12,fontWeight:'800'}, notifDismissBtn:{paddingVertical:10,paddingHorizontal:14,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, notifDismissBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
