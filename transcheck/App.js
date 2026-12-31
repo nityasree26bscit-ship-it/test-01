@@ -212,6 +212,61 @@ const SERVICE_STEPS = [
   { title: 'Receive certified copy', desc: 'Get the signed certification statement and keep copies of the original and translation.' },
 ];
 
+const FAQ_ITEMS = [
+  {
+    id: 'what-is',
+    category: 'General',
+    question: 'What is TransCheck?',
+    answer: 'TransCheck is a self-check helper for public document translation. It guides you through eligibility, required documents, checklists, certification, and final review before submission.',
+  },
+  {
+    id: 'documents',
+    category: 'Documents',
+    question: 'Which documents are supported?',
+    answer: 'Passports, birth certificates, marriage certificates, diplomas and transcripts, immigration forms, and supporting official letters. Open Document Categories or Documents to browse them.',
+  },
+  {
+    id: 'language',
+    category: 'Documents',
+    question: 'How do I choose the target language?',
+    answer: 'Open Language Selection from Home or Profile and pick from Indian and international languages. Confirm the exact language required by the office receiving your translation.',
+  },
+  {
+    id: 'certified',
+    category: 'Certification',
+    question: 'What is a certified translation?',
+    answer: 'It is a translation with a signed statement from the translator confirming the translation is complete and accurate. It includes the translator name, signature, and date, and is often required for visas, schools, and official submissions.',
+  },
+  {
+    id: 'checklist-vs-assessment',
+    category: 'General',
+    question: 'What is the difference between the Checklist and the Assessment?',
+    answer: 'The Checklist lets you verify individual tasks for each document type. The Assessment confirms wider requirements and shows an overall summary score. Missing Actions and Priority Checklist collect everything still left to do.',
+  },
+  {
+    id: 'saved-copy',
+    category: 'General',
+    question: 'Can I save or download my checklist?',
+    answer: 'Yes. Open Save Checklist from Home to store completed and pending tasks on this device, restore a saved copy, or download a PDF of completed tasks and pending requirements.',
+  },
+  {
+    id: 'notifications',
+    category: 'General',
+    question: 'How do notifications work?',
+    answer: 'Reminders are generated automatically from pending checklist activities and incomplete requirements. They appear in the notification bell and Notifications screen, and clear as you complete items.',
+  },
+  {
+    id: 'privacy',
+    category: 'Account',
+    question: 'Where is my data stored?',
+    answer: 'Your checklists, saved copies, and support requests are stored locally on this device. Logging out clears your current checklist progress; saved copies remain on the device until deleted.',
+  },
+];
+
+const FAQ_CATEGORIES = ['All', 'General', 'Documents', 'Certification', 'Account'];
+
+const SUPPORT_REQUESTS_KEY = 'transcheck.supportRequests';
+
 const PROCESS_GUIDE = [
   {
     id: 'prepare',
@@ -427,6 +482,22 @@ export default function App() {
   const [searchScope, setSearchScope] = useState('All');
   const [categoryQuery, setCategoryQuery] = useState('');
   const [serviceQuery, setServiceQuery] = useState('');
+  const [helpQuery, setHelpQuery] = useState('');
+  const [faqCategory, setFaqCategory] = useState('All');
+  const [expandedFaqId, setExpandedFaqId] = useState(null);
+  const [showSupportForm, setShowSupportForm] = useState(false);
+  const [supportSubject, setSupportSubject] = useState('');
+  const [supportMessage, setSupportMessage] = useState('');
+  const [supportStatus, setSupportStatus] = useState('');
+  const [supportRequests, setSupportRequests] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SUPPORT_REQUESTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+      return [];
+    }
+  });
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -497,6 +568,37 @@ export default function App() {
     if (item.scope === 'Services') { setServiceQuery(''); setServiceId(item.targetId); }
     setScreen(item.screen);
   };
+  const filteredFaqs = useMemo(() => {
+    const q = helpQuery.trim().toLowerCase();
+    return FAQ_ITEMS.filter((item) => (faqCategory === 'All' || item.category === faqCategory)
+      && (!q || item.question.toLowerCase().includes(q) || item.answer.toLowerCase().includes(q)));
+  }, [faqCategory, helpQuery]);
+  const submitSupportRequest = () => {
+    if (!supportSubject.trim() || !supportMessage.trim()) {
+      setSupportStatus('Please enter both a subject and a message.');
+      return;
+    }
+    const request = {
+      id: `TC-${makeId().slice(-6).toUpperCase()}`,
+      subject: supportSubject.trim(),
+      message: supportMessage.trim(),
+      name: user?.name || 'Reviewer',
+      email: user?.email || 'No email provided',
+      createdAt: new Date().toLocaleString(),
+    };
+    const next = [request, ...supportRequests];
+    try {
+      localStorage.setItem(SUPPORT_REQUESTS_KEY, JSON.stringify(next));
+    } catch (_error) {
+      setSupportStatus('Could not save your request on this device. Please try again.');
+      return;
+    }
+    setSupportRequests(next);
+    setSupportSubject('');
+    setSupportMessage('');
+    setShowSupportForm(false);
+    setSupportStatus(`Request ${request.id} submitted. Keep this reference number for your records.`);
+  };
   const toggleItem = (docId, index) => { const key = `${docId}-${index}`; setChecked((p) => ({ ...p, [key]: !p[key] })); };
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
   const doneItems = DOCUMENTS.reduce((s, d) => s + d.items.filter((_, i) => checked[`${d.id}-${i}`]).length, 0);
@@ -517,7 +619,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setHelpQuery(''); setFaqCategory('All'); setExpandedFaqId(null); setShowSupportForm(false); setSupportSubject(''); setSupportMessage(''); setSupportStatus(''); setSupportRequests([]); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -875,6 +977,7 @@ export default function App() {
               </View>
 
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
+              <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc={`Read frequently asked questions or contact support (${FAQ_ITEMS.length} FAQs).`} onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
               <ServiceCard icon="⌕" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Search" desc={`Find document categories and service information (${CATEGORIES.length + SERVICE_CATEGORIES.length} entries).`} onPress={() => setScreen('search')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Notifications" desc={`Reminders for pending checklist tasks and incomplete requirements (${activeNotifications.length} active).`} onPress={() => setScreen('notifications')} />
               <ServiceCard icon="▤" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Service Information" desc="Browse public document translation services and their procedures." onPress={() => setScreen('serviceInformation')} />
@@ -894,6 +997,94 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
+            </>
+          )}
+
+          {screen === 'helpSupport' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Help & Support</Text>
+                <Text style={styles.dashWelcome}>We are here to help</Text>
+                <Text style={styles.dashSub}>Find quick answers in the frequently asked questions or send a support request.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Help topics</Text>
+                  <Text style={styles.langSelectedValue}>{FAQ_ITEMS.length} FAQs · {supportRequests.length} request{supportRequests.length === 1 ? '' : 's'} submitted</Text>
+                </View>
+              </View>
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Frequently asked questions</Text><Text style={styles.sectionHint}>{filteredFaqs.length} shown</Text></View>
+              <TextInput value={helpQuery} onChangeText={setHelpQuery} placeholder="Search questions..." placeholderTextColor="#8A94A6" style={styles.search} />
+              <View style={styles.langTabs}>
+                {FAQ_CATEGORIES.map((cat) => (
+                  <TouchableOpacity key={cat} style={[styles.langTab, faqCategory === cat && styles.langTabActive]} onPress={() => setFaqCategory(cat)}>
+                    <Text style={[styles.langTabText, faqCategory === cat && styles.langTabTextActive]}>{cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {filteredFaqs.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>?</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No matching questions</Text>
+                  <Text style={styles.uploadEmptyDesc}>Try another keyword or contact support below for help.</Text>
+                </View>
+              ) : filteredFaqs.map((faq) => {
+                const open = expandedFaqId === faq.id;
+                return (
+                  <View key={faq.id} style={styles.faqCard}>
+                    <TouchableOpacity style={styles.faqHeader} activeOpacity={0.8} onPress={() => setExpandedFaqId(open ? null : faq.id)}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.faqCategory}>{faq.category.toUpperCase()}</Text>
+                        <Text style={styles.faqQuestion}>{faq.question}</Text>
+                      </View>
+                      <Text style={styles.faqToggle}>{open ? '−' : '+'}</Text>
+                    </TouchableOpacity>
+                    {open && <Text style={styles.faqAnswer}>{faq.answer}</Text>}
+                  </View>
+                );
+              })}
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Contact support</Text><Text style={styles.sectionHint}>Send a request</Text></View>
+              <View style={styles.checklistCard}>
+                <Text style={styles.faqSupportIntro}>Need help with a document or a checklist? Send your question and include the document type and the step where you got stuck.</Text>
+                <View style={styles.faqSupportInfo}>
+                  <Row label="Name" value={user?.name || 'Reviewer'} />
+                  <Row label="Email" value={user?.email || 'No email provided'} last />
+                </View>
+                {supportStatus ? <Text style={[styles.saveStatusText, supportStatus.startsWith('Could not') || supportStatus.startsWith('Please') ? styles.saveStatusTextErr : styles.saveStatusTextOk]}>{supportStatus}</Text> : null}
+                {showSupportForm ? (
+                  <>
+                    <Text style={styles.label}>Subject</Text>
+                    <TextInput value={supportSubject} onChangeText={setSupportSubject} placeholder="e.g. Question about birth certificate" placeholderTextColor="#8A94A6" style={styles.input} />
+                    <Text style={styles.label}>Message</Text>
+                    <TextInput value={supportMessage} onChangeText={setSupportMessage} placeholder="Describe your question or issue..." placeholderTextColor="#8A94A6" style={[styles.input, styles.faqMessageInput]} multiline numberOfLines={4} textAlignVertical="top" />
+                    <View style={styles.faqSupportActions}>
+                      <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={submitSupportRequest}><Text style={styles.primaryBtnText}>Submit Request</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={() => setShowSupportForm(false)}><Text style={styles.secondaryBtnText}>Cancel</Text></TouchableOpacity>
+                    </View>
+                  </>
+                ) : (
+                  <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={() => { setSupportStatus(''); setShowSupportForm(true); }}><Text style={styles.primaryBtnText}>Contact Support</Text></TouchableOpacity>
+                )}
+              </View>
+
+              {supportRequests.length > 0 && (
+                <>
+                  <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Your support requests</Text><Text style={styles.sectionHint}>{supportRequests.length} submitted</Text></View>
+                  {supportRequests.map((req) => (
+                    <View key={req.id} style={styles.faqRequestCard}>
+                      <View style={styles.docListTop}><Text style={styles.savedTitle}>{req.subject}</Text><Text style={styles.savedTypeText}>{req.id}</Text></View>
+                      <Text style={styles.faqRequestMsg}>{req.message}</Text>
+                      <Text style={styles.savedMeta}>{req.createdAt}</Text>
+                    </View>
+                  ))}
+                </>
+              )}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>Before you write</Text>
+                <Text style={styles.noteText}>Check the FAQs above first and include your document type and target language in your message so we can help faster. Support requests are saved on this device.</Text>
+              </View>
             </>
           )}
 
@@ -2023,6 +2214,7 @@ export default function App() {
                 <Row label="Checklist progress" value={`${progress}%`} last />
               </View>
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Change Language" desc={`Current: ${selectedLanguage.name}. Tap to pick another language.`} onPress={openLanguage} />
+              <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc="Read frequently asked questions or contact support." onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
               <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={handleLogout}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
             </>
           )}
@@ -2128,5 +2320,8 @@ const styles = StyleSheet.create({
   headerRight:{flexDirection:'row',alignItems:'center',gap:8}, headerSearchBtn:{width:38,height:38,borderRadius:12,backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF',alignItems:'center',justifyContent:'center'}, headerSearchIcon:{fontSize:24,fontWeight:'800',color:'#1D4ED8',lineHeight:26},
   searchResultCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,flexDirection:'row',alignItems:'center',gap:14,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, searchResultIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, searchResultIconText:{fontSize:20,fontWeight:'800'}, searchResultTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, searchResultTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:3}, searchResultSub:{fontSize:12,color:'#6B778C',lineHeight:18}, notifBell:{width:38,height:38,borderRadius:12,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D',alignItems:'center',justifyContent:'center'}, notifBellIcon:{fontSize:18,fontWeight:'800',color:'#C2650A'}, notifBellCount:{position:'absolute',top:-5,right:-5,minWidth:18,height:18,borderRadius:9,backgroundColor:'#DC2626',alignItems:'center',justifyContent:'center',paddingHorizontal:4}, notifBellCountText:{color:'#FFFFFF',fontSize:10,fontWeight:'800'},
   notifCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifCardTop:{flexDirection:'row',alignItems:'center',gap:12}, notifCardIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'}, notifCardIconText:{fontSize:20,fontWeight:'800'}, notifCardTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, notifCardTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, notifCardMsg:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12}, notifCardActions:{flexDirection:'row',gap:10,marginTop:14}, notifActionBtn:{flex:1,paddingVertical:10,borderRadius:10,alignItems:'center',borderWidth:1,backgroundColor:'#F8FAFD'}, notifActionBtnText:{fontSize:12,fontWeight:'800'}, notifDismissBtn:{paddingVertical:10,paddingHorizontal:14,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, notifDismissBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'},
+  faqCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:10}, faqHeader:{flexDirection:'row',alignItems:'center',gap:12}, faqCategory:{fontSize:10,fontWeight:'800',color:'#047857',letterSpacing:0.7,marginBottom:3}, faqQuestion:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, faqToggle:{fontSize:22,fontWeight:'700',color:'#1D4ED8',paddingHorizontal:4}, faqAnswer:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12,paddingTop:12,borderTopWidth:1,borderTopColor:'#F2F5F9'},
+  faqSupportIntro:{fontSize:14,color:'#4A5A72',lineHeight:21,marginBottom:12}, faqSupportInfo:{backgroundColor:'#F8FAFD',borderRadius:14,paddingHorizontal:14,borderWidth:1,borderColor:'#EDF2F8',marginBottom:12}, faqMessageInput:{minHeight:100}, faqSupportActions:{gap:10,marginTop:4},
+  faqRequestCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:10}, faqRequestMsg:{fontSize:13,color:'#4A5A72',lineHeight:19,marginTop:8,marginBottom:8},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
