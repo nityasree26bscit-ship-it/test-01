@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, Platform } from 'react-native';
+import { Alert, SafeAreaView, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Print from 'expo-print';
+import { shareAsync } from 'expo-sharing';
 import 'expo-sqlite/localStorage/install';
 
 const SAVED_CHECKLISTS_KEY = 'transcheck.savedChecklists';
+const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const LANGUAGES = [
   { code: 'hi', name: 'Hindi', native: 'हिन्दी', group: 'Indian' },
@@ -405,7 +408,7 @@ export default function App() {
   };
   const handleSaveChecklist = () => {
     const entry = {
-      id: `${Date.now()}-${Math.random()}`,
+      id: makeId(),
       title: saveName.trim() || `${saveType} Checklist`,
       type: saveType,
       savedAt: new Date().toLocaleString(),
@@ -434,6 +437,44 @@ export default function App() {
     setChecked(nextChecked);
     setSaveStatus(`Restored "${entry.title}". Your checklist now matches this saved copy.`);
     setSaveTab('save');
+  };
+
+  const escHtml = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const buildChecklistHtml = (title, completed, pending) => {
+    const date = new Date().toLocaleString();
+    const row = (task, done) => `<tr><td class="status">${done ? '&#10003;' : '&#9675;'}</td><td>${escHtml(task.title)}</td><td class="doc">${escHtml(task.docTitle)}</td></tr>`;
+    const section = (label, items, done, color) => `<h2 style="color:${color};margin:24px 0 8px;font-size:18px;">${label} (${items.length})</h2>${items.length ? `<table><thead><tr><th style="width:40px;">Status</th><th>Task</th><th>Document</th></tr></thead><tbody>${items.map((t) => row(t, done)).join('')}</tbody></table>` : `<p class="empty">No ${label.toLowerCase()}.</p>`}`;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+      body{font-family:Arial,Helvetica,sans-serif;padding:28px;color:#142033;line-height:1.4;}
+      h1{margin:0 0 6px;font-size:26px;color:#102A56;} .meta{color:#5E6F8D;margin:0 0 4px;font-size:13px;}
+      .summary{display:flex;gap:16px;margin:18px 0 8px;} .pill{background:#F4F8FF;border:1px solid #D6E6FF;border-radius:10px;padding:10px 14px;font-size:13px;}
+      table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px;} th,td{border:1px solid #E3EAF5;padding:9px 10px;text-align:left;vertical-align:top;}
+      th{background:#F7FAFD;color:#334A70;} .status{text-align:center;font-size:16px;width:40px;} .doc{color:#5E6F8D;width:28%;}
+      .empty{color:#6B778C;font-size:13px;margin:6px 0 0;} .footer{margin-top:28px;font-size:11px;color:#7B8798;border-top:1px solid #E7EBF2;padding-top:10px;}
+    </style></head><body>
+      <h1>${escHtml(title)}</h1>
+      <p class="meta">Generated: ${escHtml(date)}</p>
+      <p class="meta">User: ${escHtml(user?.name || 'Reviewer')} (${escHtml(user?.email || 'no email')})</p>
+      <p class="meta">Preferred language: ${escHtml(selectedLanguage.name)} (${selectedLanguage.native})</p>
+      <div class="summary"><div class="pill"><strong>${completed.length}</strong> completed</div><div class="pill"><strong>${pending.length}</strong> pending</div><div class="pill"><strong>${completed.length + pending.length}</strong> total</div></div>
+      ${section('Completed Tasks', completed, true, '#047857')}
+      ${section('Pending Requirements', pending, false, '#C2650A')}
+      <div class="footer">TransCheck &mdash; Public document translation checklist</div>
+    </body></html>`;
+  };
+
+  const handleDownloadChecklist = async (entry) => {
+    const title = entry?.title || saveName.trim() || 'Translation Checklist';
+    const completed = entry ? (entry.completed || []) : completedProgressTasks.map(({ docId, docTitle, index, title: t }) => ({ docId, docTitle, index, title: t }));
+    const pending = entry ? (entry.pending || []) : remainingProgressTasks.map(({ docId, docTitle, index, title: t }) => ({ docId, docTitle, index, title: t }));
+    const filteredCompleted = entry ? (entry.type === 'Pending' ? [] : completed) : (saveType === 'Pending' ? [] : completed);
+    const filteredPending = entry ? (entry.type === 'Completed' ? [] : pending) : (saveType === 'Completed' ? [] : pending);
+    try {
+      const { uri } = await Print.printToFileAsync({ html: buildChecklistHtml(title, filteredCompleted, filteredPending) });
+      await shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf', dialogTitle: 'Download checklist PDF' });
+    } catch (error) {
+      Alert.alert('Download failed', error?.message || 'Could not create the PDF. Please try again.');
+    }
   };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
@@ -942,6 +983,7 @@ export default function App() {
                     </View>
                   </View>
                   <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={handleSaveChecklist}><Text style={styles.primaryBtnText}>Save {saveType} Checklist</Text></TouchableOpacity>
+                  <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={() => handleDownloadChecklist(null)}><Text style={styles.secondaryBtnText}>Download Checklist PDF</Text></TouchableOpacity>
                 </>
               ) : savedChecklists.length === 0 ? (
                 <View style={styles.uploadEmptyCard}>
@@ -965,6 +1007,7 @@ export default function App() {
                     <Text style={styles.savedCounts}>{(entry.completed || []).length} completed · {(entry.pending || []).length} pending</Text>
                     <View style={styles.savedActions}>
                       <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => setExpandedSavedId(expanded ? null : entry.id)}><Text style={styles.savedActionBtnText}>{expanded ? 'Hide Tasks' : 'View Tasks'}</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => handleDownloadChecklist(entry)}><Text style={styles.savedActionBtnText}>Download PDF</Text></TouchableOpacity>
                       <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => restoreSavedChecklist(entry)}><Text style={styles.savedActionBtnText}>Restore</Text></TouchableOpacity>
                       <TouchableOpacity style={styles.savedActionDanger} activeOpacity={0.8} onPress={() => deleteSavedChecklist(entry.id)}><Text style={styles.savedActionDangerText}>Delete</Text></TouchableOpacity>
                     </View>
@@ -1000,7 +1043,7 @@ export default function App() {
 
               <View style={styles.noteBox}>
                 <Text style={styles.noteTitle}>About saved checklists</Text>
-                <Text style={styles.noteText}>Saved checklists are stored on this device. View a saved copy to read its completed and pending tasks, Restore to apply it to your current checklist, or Delete to remove it.</Text>
+                <Text style={styles.noteText}>Saved checklists are stored on this device. Download a PDF to share or keep a copy. View a saved copy to read its completed and pending tasks, Restore to apply it to your current checklist, or Delete to remove it.</Text>
               </View>
             </>
           )}
@@ -1440,7 +1483,7 @@ const styles = StyleSheet.create({
   authSafe:{flex:1,backgroundColor:'#F4F8FF'}, authPage:{padding:24,paddingBottom:32,flexGrow:1}, backLink:{alignSelf:'flex-start',paddingVertical:8,marginBottom:10}, backLinkText:{color:'#1D4ED8',fontSize:14,fontWeight:'700'},
   authHeader:{alignItems:'center',marginBottom:24,marginTop:10}, authLogo:{width:64,height:64,borderRadius:20,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center',marginBottom:18}, authLogoText:{color:'#FFFFFF',fontSize:24,fontWeight:'800'}, authTitle:{fontSize:30,fontWeight:'800',color:'#102A56',marginBottom:8,textAlign:'center'}, authSubtitle:{fontSize:15,color:'#5E6F8D',textAlign:'center',lineHeight:22,maxWidth:300},
   authCard:{backgroundColor:'#FFFFFF',borderRadius:24,padding:20,borderWidth:1,borderColor:'#E3EAF5',shadowColor:'#1A2B4C',shadowOpacity:0.06,shadowRadius:16,shadowOffset:{width:0,height:8},elevation:2}, fieldGroup:{marginBottom:16}, label:{fontSize:13,fontWeight:'700',color:'#24344A',marginBottom:8}, input:{backgroundColor:'#F8FAFD',borderWidth:1,borderColor:'#D9E5F5',borderRadius:14,paddingHorizontal:16,paddingVertical:Platform.OS==='ios'?14:12,fontSize:15,color:'#142033'},
-  errorText:{color:'#DC2626',fontSize:13,marginBottom:12,fontWeight:'500'}, primaryBtn:{backgroundColor:'#1D4ED8',paddingVertical:16,borderRadius:14,alignItems:'center',justifyContent:'center',marginTop:6,shadowColor:'#1D4ED8',shadowOpacity:0.2,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:3}, primaryBtnText:{color:'#FFFFFF',fontSize:16,fontWeight:'800'}, switchRow:{flexDirection:'row',justifyContent:'center',marginTop:18,flexWrap:'wrap'}, switchText:{color:'#5E6F8D',fontSize:14}, switchLink:{color:'#1D4ED8',fontSize:14,fontWeight:'700'}, authFoot:{marginTop:22,textAlign:'center',color:'#6B7C99',fontSize:13,lineHeight:20},
+  errorText:{color:'#DC2626',fontSize:13,marginBottom:12,fontWeight:'500'}, primaryBtn:{backgroundColor:'#1D4ED8',paddingVertical:16,borderRadius:14,alignItems:'center',justifyContent:'center',marginTop:6,shadowColor:'#1D4ED8',shadowOpacity:0.2,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:3}, primaryBtnText:{color:'#FFFFFF',fontSize:16,fontWeight:'800'}, secondaryBtn:{backgroundColor:'#FFFFFF',paddingVertical:15,borderRadius:14,alignItems:'center',justifyContent:'center',marginTop:10,borderWidth:1,borderColor:'#1D4ED8'}, secondaryBtnText:{color:'#1D4ED8',fontSize:15,fontWeight:'800'}, switchRow:{flexDirection:'row',justifyContent:'center',marginTop:18,flexWrap:'wrap'}, switchText:{color:'#5E6F8D',fontSize:14}, switchLink:{color:'#1D4ED8',fontSize:14,fontWeight:'700'}, authFoot:{marginTop:22,textAlign:'center',color:'#6B7C99',fontSize:13,lineHeight:20},
   header:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',marginBottom:20,gap:12}, brandRow:{flexDirection:'row',alignItems:'center',gap:12,flex:1}, logoMark:{width:44,height:44,borderRadius:14,backgroundColor:'#1D4ED8',alignItems:'center',justifyContent:'center'}, logoMarkText:{color:'#FFFFFF',fontSize:22,fontWeight:'800'}, brand:{fontSize:26,fontWeight:'800',color:'#142033',letterSpacing:-0.5}, tagline:{fontSize:13,color:'#6B778C',marginTop:2}, badge:{backgroundColor:'#EDF4FF',paddingHorizontal:10,paddingVertical:7,borderRadius:999,borderWidth:1,borderColor:'#D7E6FF'}, badgeText:{color:'#1D4ED8',fontSize:11,fontWeight:'700'},
   dashboardHero:{backgroundColor:'#1D4ED8',borderRadius:26,padding:22,marginBottom:22,shadowColor:'#1D4ED8',shadowOpacity:0.25,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:5}, dashEyebrow:{color:'#BFDBFE',fontSize:12,fontWeight:'700',textTransform:'uppercase',letterSpacing:1,marginBottom:8}, dashWelcome:{color:'#FFFFFF',fontSize:30,fontWeight:'800',marginBottom:8,letterSpacing:-0.5}, dashSub:{color:'#DBEAFE',fontSize:14,lineHeight:22,marginBottom:18}, dashStatsRow:{flexDirection:'row',gap:12}, dashStatCard:{flex:1,backgroundColor:'rgba(255,255,255,0.14)',borderRadius:16,padding:14,borderWidth:1,borderColor:'rgba(255,255,255,0.18)'}, dashStatValue:{color:'#FFFFFF',fontSize:22,fontWeight:'800',marginBottom:4}, dashStatLabel:{color:'#DBEAFE',fontSize:12,fontWeight:'600'},
   sectionHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-end',marginBottom:12}, sectionTitle:{fontSize:18,fontWeight:'800',color:'#142033'}, sectionHint:{fontSize:12,color:'#6B778C',fontWeight:'500'},
