@@ -266,6 +266,7 @@ const FAQ_ITEMS = [
 const FAQ_CATEGORIES = ['All', 'General', 'Documents', 'Certification', 'Account'];
 
 const SUPPORT_REQUESTS_KEY = 'transcheck.supportRequests';
+const USER_PROFILE_KEY = 'transcheck.userProfile';
 
 const PROCESS_GUIDE = [
   {
@@ -433,7 +434,15 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem(USER_PROFILE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? { name: parsed.name || 'Reviewer', email: parsed.email || '' } : null;
+    } catch (_error) {
+      return null;
+    }
+  });
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(DOCUMENTS[0].id);
   const [checked, setChecked] = useState({});
@@ -498,6 +507,10 @@ export default function App() {
       return [];
     }
   });
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileStatus, setProfileStatus] = useState('');
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -599,6 +612,23 @@ export default function App() {
     setShowSupportForm(false);
     setSupportStatus(`Request ${request.id} submitted. Keep this reference number for your records.`);
   };
+  const startEditingProfile = () => {
+    setProfileName(user?.name || name || '');
+    setProfileEmail(user?.email || email || '');
+    setProfileStatus('');
+    setEditingProfile(true);
+  };
+  const handleSaveProfile = () => {
+    if (!profileName.trim()) { setProfileStatus('Please enter your name.'); return; }
+    if (!profileEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail.trim())) { setProfileStatus('Please enter a valid email address.'); return; }
+    const nextUser = { name: profileName.trim(), email: profileEmail.trim() };
+    setUser(nextUser);
+    setName(nextUser.name);
+    setEmail(nextUser.email);
+    saveUserProfile(nextUser);
+    setEditingProfile(false);
+    setProfileStatus('Profile updated successfully.');
+  };
   const toggleItem = (docId, index) => { const key = `${docId}-${index}`; setChecked((p) => ({ ...p, [key]: !p[key] })); };
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
   const doneItems = DOCUMENTS.reduce((s, d) => s + d.items.filter((_, i) => checked[`${d.id}-${i}`]).length, 0);
@@ -617,9 +647,33 @@ export default function App() {
   const selectedDone = selected.items.filter((_, i) => checked[`${selected.id}-${i}`]).length;
   const firstName = (user?.name || 'Reviewer').split(' ')[0];
   const resetAuth = () => { setAuthError(''); setPassword(''); };
-  const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setHelpQuery(''); setFaqCategory('All'); setExpandedFaqId(null); setShowSupportForm(false); setSupportSubject(''); setSupportMessage(''); setSupportStatus(''); setSupportRequests([]); setScreen('welcome'); };
+  const saveUserProfile = (profile) => {
+    try { localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile)); } catch (_error) {}
+  };
+  const handleLogin = () => {
+    if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.');
+    let storedProfile = null;
+    try {
+      const raw = localStorage.getItem(USER_PROFILE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && parsed.email && parsed.email.toLowerCase() === email.trim().toLowerCase()) storedProfile = parsed;
+    } catch (_error) {}
+    const nextUser = { name: storedProfile?.name || name.trim() || 'Reviewer', email: email.trim() };
+    setUser(nextUser);
+    setName(nextUser.name);
+    saveUserProfile(nextUser);
+    setAuthError('');
+    setScreen('home');
+  };
+  const handleSignUp = () => {
+    if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.');
+    const nextUser = { name: name.trim(), email: email.trim() };
+    setUser(nextUser);
+    saveUserProfile(nextUser);
+    setAuthError('');
+    setScreen('home');
+  };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setNotificationFilter('All'); setDismissedNotifications([]); setSearchQuery(''); setSearchScope('All'); setCategoryQuery(''); setServiceQuery(''); setHelpQuery(''); setFaqCategory('All'); setExpandedFaqId(null); setShowSupportForm(false); setSupportSubject(''); setSupportMessage(''); setSupportStatus(''); setSupportRequests([]); setEditingProfile(false); setProfileName(''); setProfileEmail(''); setProfileStatus(''); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -2204,15 +2258,60 @@ export default function App() {
                 <Text style={styles.profileName}>{user?.name || 'Reviewer'}</Text>
                 <Text style={styles.profileEmail}>{user?.email || 'No email provided'}</Text>
                 <View style={styles.profileBadge}><Text style={styles.profileBadgeText}>TransCheck Member</Text></View>
+                <TouchableOpacity style={styles.profileEditBtn} activeOpacity={0.9} onPress={editingProfile ? () => setEditingProfile(false) : startEditingProfile}>
+                  <Text style={styles.profileEditBtnText}>{editingProfile ? 'Cancel Editing' : 'Edit Profile'}</Text>
+                </TouchableOpacity>
               </View>
-              <View style={styles.profileSection}>
-                <Text style={styles.profileSectionTitle}>Account overview</Text>
-                <Row label="Name" value={user?.name || '-'} />
-                <Row label="Email" value={user?.email || '-'} />
-                <Row label="Preferred language" value={`${selectedLanguage.name} (${selectedLanguage.native})`} />
-                <Row label="Documents available" value={String(DOCUMENTS.length)} />
-                <Row label="Checklist progress" value={`${progress}%`} last />
-              </View>
+
+              {editingProfile ? (
+                <View style={styles.checklistCard}>
+                  <Text style={styles.profileSectionTitle}>Edit profile information</Text>
+                  {profileStatus ? <Text style={[styles.saveStatusText, profileStatus.includes('successfully') ? styles.saveStatusTextOk : styles.saveStatusTextErr]}>{profileStatus}</Text> : null}
+                  <Text style={styles.label}>Full name</Text>
+                  <TextInput value={profileName} onChangeText={setProfileName} placeholder="Enter your full name" placeholderTextColor="#8A94A6" style={styles.input} />
+                  <Text style={styles.label}>Email address</Text>
+                  <TextInput value={profileEmail} onChangeText={setProfileEmail} placeholder="Enter your email address" placeholderTextColor="#8A94A6" style={styles.input} autoCapitalize="none" keyboardType="email-address" />
+                  <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={handleSaveProfile}><Text style={styles.primaryBtnText}>Save Profile</Text></TouchableOpacity>
+                </View>
+              ) : (
+                <>
+                  {profileStatus ? <Text style={[styles.saveStatusText, profileStatus.includes('successfully') ? styles.saveStatusTextOk : styles.saveStatusTextErr]}>{profileStatus}</Text> : null}
+                  <View style={styles.profileSection}>
+                    <Text style={styles.profileSectionTitle}>Account overview</Text>
+                    <Row label="Name" value={user?.name || '-'} />
+                    <Row label="Email" value={user?.email || '-'} />
+                    <Row label="Preferred language" value={`${selectedLanguage.name} (${selectedLanguage.native})`} />
+                    <Row label="Documents available" value={String(DOCUMENTS.length)} />
+                    <Row label="Checklist progress" value={`${progress}%`} last />
+                  </View>
+                </>
+              )}
+
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Saved checklists</Text><Text style={styles.sectionHint}>{savedChecklists.length} saved</Text></View>
+              {savedChecklists.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>▣</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No saved checklists yet</Text>
+                  <Text style={styles.uploadEmptyDesc}>Save completed and pending checklist tasks to see them listed here.</Text>
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: 14 }]} activeOpacity={0.9} onPress={() => { setSaveTab('save'); setSaveStatus(''); setScreen('saveChecklist'); }}><Text style={styles.primaryBtnText}>Save a Checklist</Text></TouchableOpacity>
+                </View>
+              ) : savedChecklists.map((entry) => (
+                <View key={entry.id} style={styles.missCard}>
+                  <View style={styles.savedTop}>
+                    <View style={styles.savedTypeBadge}><Text style={styles.savedTypeText}>{(entry.type || 'Both').toUpperCase()}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.savedTitle}>{entry.title}</Text>
+                      <Text style={styles.savedMeta}>{entry.savedAt} · {entry.percent ?? 0}% complete</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.savedCounts}>{(entry.completed || []).length} completed · {(entry.pending || []).length} pending</Text>
+                  <View style={styles.savedActions}>
+                    <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => { setSaveTab('saved'); setExpandedSavedId(entry.id); setSaveStatus(''); setScreen('saveChecklist'); }}><Text style={styles.savedActionBtnText}>View Tasks</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => handleDownloadChecklist(entry)}><Text style={styles.savedActionBtnText}>Download PDF</Text></TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Change Language" desc={`Current: ${selectedLanguage.name}. Tap to pick another language.`} onPress={openLanguage} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc="Read frequently asked questions or contact support." onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
               <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={handleLogout}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
@@ -2322,6 +2421,7 @@ const styles = StyleSheet.create({
   notifCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifCardTop:{flexDirection:'row',alignItems:'center',gap:12}, notifCardIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'}, notifCardIconText:{fontSize:20,fontWeight:'800'}, notifCardTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, notifCardTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, notifCardMsg:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12}, notifCardActions:{flexDirection:'row',gap:10,marginTop:14}, notifActionBtn:{flex:1,paddingVertical:10,borderRadius:10,alignItems:'center',borderWidth:1,backgroundColor:'#F8FAFD'}, notifActionBtnText:{fontSize:12,fontWeight:'800'}, notifDismissBtn:{paddingVertical:10,paddingHorizontal:14,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, notifDismissBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'},
   faqCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:10}, faqHeader:{flexDirection:'row',alignItems:'center',gap:12}, faqCategory:{fontSize:10,fontWeight:'800',color:'#047857',letterSpacing:0.7,marginBottom:3}, faqQuestion:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, faqToggle:{fontSize:22,fontWeight:'700',color:'#1D4ED8',paddingHorizontal:4}, faqAnswer:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12,paddingTop:12,borderTopWidth:1,borderTopColor:'#F2F5F9'},
   faqSupportIntro:{fontSize:14,color:'#4A5A72',lineHeight:21,marginBottom:12}, faqSupportInfo:{backgroundColor:'#F8FAFD',borderRadius:14,paddingHorizontal:14,borderWidth:1,borderColor:'#EDF2F8',marginBottom:12}, faqMessageInput:{minHeight:100}, faqSupportActions:{gap:10,marginTop:4},
+  profileEditBtn:{marginTop:16,paddingVertical:10,paddingHorizontal:20,borderRadius:12,backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF'}, profileEditBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'},
   faqRequestCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:10}, faqRequestMsg:{fontSize:13,color:'#4A5A72',lineHeight:19,marginTop:8,marginBottom:8},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
