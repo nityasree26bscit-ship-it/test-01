@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import 'expo-sqlite/localStorage/install';
+
+const SAVED_CHECKLISTS_KEY = 'transcheck.savedChecklists';
 
 const LANGUAGES = [
   { code: 'hi', name: 'Hindi', native: 'हिन्दी', group: 'Indian' },
@@ -244,6 +247,20 @@ export default function App() {
   const [assessmentTab, setAssessmentTab] = useState('requirements');
   const [missingFilter, setMissingFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
+  const [savedChecklists, setSavedChecklists] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_CHECKLISTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_error) {
+      return [];
+    }
+  });
+  const [saveTab, setSaveTab] = useState('save');
+  const [saveName, setSaveName] = useState('');
+  const [saveType, setSaveType] = useState('Both');
+  const [saveStatus, setSaveStatus] = useState('');
+  const [expandedSavedId, setExpandedSavedId] = useState(null);
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -280,7 +297,7 @@ export default function App() {
   const resetAuth = () => { setAuthError(''); setPassword(''); };
   const handleLogin = () => { if (!email.trim() || !password.trim()) return setAuthError('Please enter your email and password.'); setUser({ name: name.trim() || 'Reviewer', email: email.trim() }); setAuthError(''); setScreen('home'); };
   const handleSignUp = () => { if (!name.trim() || !email.trim() || !password.trim()) return setAuthError('Please fill in name, email, and password.'); setUser({ name: name.trim(), email: email.trim() }); setAuthError(''); setScreen('home'); };
-  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setScreen('welcome'); };
+  const handleLogout = () => { setUser(null); setName(''); setEmail(''); setPassword(''); setChecked({}); setQuery(''); setSelectedId(DOCUMENTS[0].id); setRequiredDocs({}); setRequiredFilter('All'); setVerificationChecks({}); setUploadedFiles([]); setUploadError(''); resetAssessment(); setMissingFilter('All'); setPriorityFilter('All'); setSaveTab('save'); setSaveName(''); setSaveType('Both'); setSaveStatus(''); setExpandedSavedId(null); setScreen('welcome'); };
   const openDocument = (docId) => { setSelectedId(docId); setScreen('checklist'); };
   const openLanguage = () => { setLangGroup('All'); setLangQuery(''); setScreen('language'); };
   const chooseCategory = (cat) => { setCategoryId(cat.id); setRequiredDocId(cat.docIds[0]); };
@@ -377,6 +394,47 @@ export default function App() {
     if (action.kind === 'required') setRequiredDocStatus(action.id, 'completed');
   };
   const openMissingAction = (action) => { if (action.kind === 'checklist') setSelectedId(action.docId); setScreen(action.screen); };
+  const storeSavedChecklists = (list) => {
+    try {
+      localStorage.setItem(SAVED_CHECKLISTS_KEY, JSON.stringify(list));
+      return true;
+    } catch (_error) {
+      setSaveStatus('Could not save on this device. Please try again.');
+      return false;
+    }
+  };
+  const handleSaveChecklist = () => {
+    const entry = {
+      id: `${Date.now()}-${Math.random()}`,
+      title: saveName.trim() || `${saveType} Checklist`,
+      type: saveType,
+      savedAt: new Date().toLocaleString(),
+      percent: progress,
+      completed: completedProgressTasks.map(({ docId, docTitle, index, title }) => ({ docId, docTitle, index, title })),
+      pending: remainingProgressTasks.map(({ docId, docTitle, index, title }) => ({ docId, docTitle, index, title })),
+    };
+    const next = [entry, ...savedChecklists];
+    if (!storeSavedChecklists(next)) return;
+    setSavedChecklists(next);
+    setSaveName('');
+    setExpandedSavedId(entry.id);
+    setSaveStatus(`Saved "${entry.title}" with ${entry.completed.length} completed and ${entry.pending.length} pending tasks.`);
+  };
+  const deleteSavedChecklist = (id) => {
+    const next = savedChecklists.filter((item) => item.id !== id);
+    if (!storeSavedChecklists(next)) return;
+    setSavedChecklists(next);
+    if (expandedSavedId === id) setExpandedSavedId(null);
+    setSaveStatus('Saved checklist deleted.');
+  };
+  const restoreSavedChecklist = (entry) => {
+    const nextChecked = {};
+    (entry.completed || []).forEach((task) => { nextChecked[`${task.docId}-${task.index}`] = true; });
+    (entry.pending || []).forEach((task) => { nextChecked[`${task.docId}-${task.index}`] = false; });
+    setChecked(nextChecked);
+    setSaveStatus(`Restored "${entry.title}". Your checklist now matches this saved copy.`);
+    setSaveTab('save');
+  };
   const toggleVerification = (id) => { setVerificationChecks((p) => ({ ...p, [id]: !p[id] })); };
   const verificationDone = VERIFICATION_STEPS.filter((i) => verificationChecks[i.id]).length;
   const setRequiredDocStatus = (id, status) => { setRequiredDocs((p) => ({ ...p, [id]: p[id] === status ? undefined : status })); };
@@ -468,6 +526,7 @@ export default function App() {
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Missing Actions" desc={`See incomplete requirements and how to finish them (${missingActions.length} to complete).`} onPress={() => setScreen('missingActions')} />
               <ServiceCard icon="▲" iconBg="#FEF2F2" iconColor="#DC2626" title="Priority Checklist" desc={`Follow up in order — ${priorityCounts.High} high, ${priorityCounts.Medium} medium, ${priorityCounts.Low} low priority.`} onPress={() => setScreen('priorityChecklist')} />
               <ServiceCard icon="◕" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Progress Tracking" desc={`${progress}% complete · ${doneItems} done, ${remainingItems} remaining.`} onPress={() => setScreen('progressTracking')} />
+              <ServiceCard icon="▣" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Save Checklist" desc={`Save completed and pending lists or view saved copies (${savedChecklists.length} saved).`} onPress={() => { setSaveStatus(''); setScreen('saveChecklist'); }} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Document Categories" desc="Choose birth, marriage, or educational certificates." onPress={() => setScreen('categories')} />
               <ServiceCard icon="▤" iconBg="#EEF7F2" iconColor="#1D7A5A" title="Documents" desc="Browse supported document types and open their checklists." onPress={() => setScreen('documents')} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Eligibility Check" desc="See if your document is ready for translation." onPress={() => setScreen('eligibility')} />
@@ -832,6 +891,117 @@ export default function App() {
                 <Text style={styles.noteText}>Make sure each scan is clear and includes all pages. Tap ✕ beside a file to remove it from the list.</Text>
               </View>
               <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={() => setScreen('requiredDocuments')}><Text style={styles.primaryBtnText}>Check Required Documents</Text></TouchableOpacity>
+            </>
+          )}
+
+          {screen === 'saveChecklist' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>Save Checklist</Text>
+                <Text style={styles.dashWelcome}>Keep your lists</Text>
+                <Text style={styles.dashSub}>Save a copy of your completed and pending checklist tasks on this device, then view or restore them anytime.</Text>
+                <View style={styles.langSelectedBar}>
+                  <Text style={styles.langSelectedLabel}>Current checklist</Text>
+                  <Text style={styles.langSelectedValue}>{progress}% complete · {doneItems} done, {remainingItems} pending</Text>
+                </View>
+                <View style={styles.reqDocsCounts}>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{doneItems}</Text><Text style={styles.reqDocsCountLabel}>Completed</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={[styles.reqDocsCountValue, { color: '#FDE68A' }]}>{remainingItems}</Text><Text style={styles.reqDocsCountLabel}>Pending</Text></View>
+                  <View style={styles.reqDocsCountBox}><Text style={styles.reqDocsCountValue}>{savedChecklists.length}</Text><Text style={styles.reqDocsCountLabel}>Saved</Text></View>
+                </View>
+              </View>
+
+              <View style={styles.langTabs}>
+                <TouchableOpacity style={[styles.langTab, saveTab === 'save' && styles.langTabActive]} onPress={() => setSaveTab('save')}>
+                  <Text style={[styles.langTabText, saveTab === 'save' && styles.langTabTextActive]}>Save Checklist</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.langTab, saveTab === 'saved' && styles.langTabActive]} onPress={() => { setSaveStatus(''); setSaveTab('saved'); }}>
+                  <Text style={[styles.langTabText, saveTab === 'saved' && styles.langTabTextActive]}>View Saved ({savedChecklists.length})</Text>
+                </TouchableOpacity>
+              </View>
+
+              {saveStatus ? <Text style={[styles.saveStatusText, saveStatus.startsWith('Could not') ? styles.saveStatusTextErr : styles.saveStatusTextOk]}>{saveStatus}</Text> : null}
+
+              {saveTab === 'save' ? (
+                <>
+                  <View style={styles.checklistCard}>
+                    <Text style={styles.label}>Checklist name (optional)</Text>
+                    <TextInput value={saveName} onChangeText={setSaveName} placeholder="e.g. Birth certificate — visa application" placeholderTextColor="#8A94A6" style={styles.input} />
+                    <View style={styles.divider} />
+                    <Text style={styles.infoReqTitle}>What to save</Text>
+                    <View style={styles.missTabs}>
+                      {['Both', 'Completed', 'Pending'].map((type) => (
+                        <TouchableOpacity key={type} style={[styles.missTab, saveType === type && styles.langTabActive]} onPress={() => setSaveType(type)}>
+                          <Text style={[styles.missTabText, saveType === type && styles.langTabTextActive]}>{type}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <View style={styles.noteBox}>
+                      <Text style={styles.noteTitle}>Included in this save</Text>
+                      <Text style={styles.noteText}>{saveType === 'Both' ? `${doneItems} completed and ${remainingItems} pending tasks across ${DOCUMENTS.length} document types.` : saveType === 'Completed' ? `${doneItems} completed tasks across ${DOCUMENTS.length} document types.` : `${remainingItems} pending tasks across ${DOCUMENTS.length} document types.`} The full snapshot is kept so you can restore it later.</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} activeOpacity={0.9} onPress={handleSaveChecklist}><Text style={styles.primaryBtnText}>Save {saveType} Checklist</Text></TouchableOpacity>
+                </>
+              ) : savedChecklists.length === 0 ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>▣</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>No saved checklists yet</Text>
+                  <Text style={styles.uploadEmptyDesc}>Save your current completed and pending checklist tasks to see them here.</Text>
+                </View>
+              ) : savedChecklists.map((entry) => {
+                const expanded = expandedSavedId === entry.id;
+                const shownCompleted = entry.type !== 'Pending' ? (entry.completed || []) : [];
+                const shownPending = entry.type !== 'Completed' ? (entry.pending || []) : [];
+                return (
+                  <View key={entry.id} style={styles.missCard}>
+                    <View style={styles.savedTop}>
+                      <View style={styles.savedTypeBadge}><Text style={styles.savedTypeText}>{(entry.type || 'Both').toUpperCase()}</Text></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.savedTitle}>{entry.title}</Text>
+                        <Text style={styles.savedMeta}>{entry.savedAt} · {entry.percent ?? 0}% complete</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.savedCounts}>{(entry.completed || []).length} completed · {(entry.pending || []).length} pending</Text>
+                    <View style={styles.savedActions}>
+                      <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => setExpandedSavedId(expanded ? null : entry.id)}><Text style={styles.savedActionBtnText}>{expanded ? 'Hide Tasks' : 'View Tasks'}</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.savedActionBtn} activeOpacity={0.8} onPress={() => restoreSavedChecklist(entry)}><Text style={styles.savedActionBtnText}>Restore</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.savedActionDanger} activeOpacity={0.8} onPress={() => deleteSavedChecklist(entry.id)}><Text style={styles.savedActionDangerText}>Delete</Text></TouchableOpacity>
+                    </View>
+                    {expanded && (
+                      <View style={styles.savedTaskList}>
+                        {shownCompleted.length > 0 && (
+                          <View>
+                            <Text style={[styles.savedSectionLabel, { color: '#047857' }]}>Completed ({shownCompleted.length})</Text>
+                            {shownCompleted.map((task, i) => (
+                              <View key={`c-${i}`} style={styles.savedTaskRow}>
+                                <View style={styles.savedTaskBadgeDone}><Text style={styles.savedTaskBadgeTextDone}>✓</Text></View>
+                                <View style={{ flex: 1 }}><Text style={styles.savedTaskText}>{task.title}</Text><Text style={styles.savedTaskMeta}>{task.docTitle}</Text></View>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                        {shownPending.length > 0 && (
+                          <View>
+                            <Text style={[styles.savedSectionLabel, { color: '#C2650A' }]}>Pending ({shownPending.length})</Text>
+                            {shownPending.map((task, i) => (
+                              <View key={`p-${i}`} style={styles.savedTaskRow}>
+                                <View style={styles.savedTaskBadgePending}><Text style={styles.savedTaskBadgeTextPending}>○</Text></View>
+                                <View style={{ flex: 1 }}><Text style={styles.savedTaskText}>{task.title}</Text><Text style={styles.savedTaskMeta}>{task.docTitle}</Text></View>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>About saved checklists</Text>
+                <Text style={styles.noteText}>Saved checklists are stored on this device. View a saved copy to read its completed and pending tasks, Restore to apply it to your current checklist, or Delete to remove it.</Text>
+              </View>
             </>
           )}
 
@@ -1298,5 +1468,6 @@ const styles = StyleSheet.create({
   missCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, missTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, missBadge:{width:42,height:42,borderRadius:13,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, missBadgeText:{fontSize:11,fontWeight:'800',color:'#C2650A'}, missSource:{fontSize:11,fontWeight:'700',color:'#C2650A',textTransform:'uppercase',letterSpacing:0.6,marginBottom:3}, missTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:21}, missStep:{backgroundColor:'#F8FAFD',borderRadius:14,padding:12,borderWidth:1,borderColor:'#EDF2F8',marginTop:12}, missStepLabel:{fontSize:11,fontWeight:'800',color:'#1D4ED8',textTransform:'uppercase',letterSpacing:0.6,marginBottom:4}, missStepText:{fontSize:13,color:'#4A5A72',lineHeight:19}, missActions:{flexDirection:'row',gap:10,marginTop:12}, missDoneBtn:{flex:1,backgroundColor:'#ECFDF5',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#A7F3D0'}, missDoneBtnText:{fontSize:13,fontWeight:'800',color:'#047857'}, missOpenBtn:{flex:1,backgroundColor:'#F8FAFD',borderRadius:12,paddingVertical:10,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0'}, missOpenBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'},
   prioStartBtn:{alignSelf:'flex-start',marginTop:10,paddingVertical:8,paddingHorizontal:14,borderRadius:10,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#FECACA'}, prioStartBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, prioTabHigh:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5'}, prioTabTextHigh:{color:'#DC2626'}, prioTabMedium:{backgroundColor:'#FFF3E4',borderColor:'#FCD34D'}, prioTabTextMedium:{color:'#C2650A'}, prioTabLow:{backgroundColor:'#EAF2FF',borderColor:'#93B4F5'}, prioTabTextLow:{color:'#1D4ED8'}, prioGroupTitle:{flexDirection:'row',alignItems:'center',gap:8}, prioGroupDot:{width:10,height:10,borderRadius:5},
   progTaskRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, progTaskBadgeDone:{width:30,height:30,borderRadius:10,backgroundColor:'#DCFCE7',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextDone:{fontSize:15,fontWeight:'800',color:'#047857'}, progTaskBadgeRemaining:{width:30,height:30,borderRadius:10,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, progTaskBadgeTextRemaining:{fontSize:15,fontWeight:'800',color:'#C2650A'}, progTaskTitle:{fontSize:14,fontWeight:'700',color:'#24344A',lineHeight:20}, progTaskMeta:{fontSize:12,color:'#6B778C',marginTop:3,fontWeight:'600'}, progTaskBtn:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, progTaskBtnText:{fontSize:12,fontWeight:'700',color:'#5E6F8D'}, progTaskBtnDone:{paddingVertical:7,paddingHorizontal:10,borderRadius:9,borderWidth:1,borderColor:'#A7F3D0',backgroundColor:'#ECFDF5'}, progTaskBtnTextDone:{fontSize:12,fontWeight:'800',color:'#047857'},
+  saveStatusText:{fontSize:13,fontWeight:'600',lineHeight:19,marginBottom:12,paddingHorizontal:4}, saveStatusTextOk:{color:'#047857'}, saveStatusTextErr:{color:'#DC2626'}, savedTop:{flexDirection:'row',alignItems:'center',gap:12}, savedTypeBadge:{paddingHorizontal:10,paddingVertical:6,borderRadius:10,backgroundColor:'#F5F1FF',borderWidth:1,borderColor:'#DDD6FE'}, savedTypeText:{fontSize:10,fontWeight:'800',color:'#6D4CC2'}, savedTitle:{fontSize:16,fontWeight:'800',color:'#16253B',marginBottom:3}, savedMeta:{fontSize:12,color:'#6B778C',fontWeight:'600'}, savedCounts:{fontSize:13,color:'#4A5A72',fontWeight:'700',marginTop:12}, savedActions:{flexDirection:'row',gap:8,marginTop:12}, savedActionBtn:{flex:1,paddingVertical:9,borderRadius:10,alignItems:'center',backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF'}, savedActionBtnText:{fontSize:12,fontWeight:'800',color:'#1D4ED8'}, savedActionDanger:{paddingVertical:9,paddingHorizontal:12,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, savedActionDangerText:{fontSize:12,fontWeight:'800',color:'#DC2626'}, savedTaskList:{marginTop:14,paddingTop:12,borderTopWidth:1,borderTopColor:'#F2F5F9'}, savedSectionLabel:{fontSize:12,fontWeight:'800',textTransform:'uppercase',letterSpacing:0.6,marginBottom:8}, savedTaskRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, savedTaskBadgeDone:{width:26,height:26,borderRadius:8,backgroundColor:'#DCFCE7',alignItems:'center',justifyContent:'center'}, savedTaskBadgeTextDone:{fontSize:13,fontWeight:'800',color:'#047857'}, savedTaskBadgePending:{width:26,height:26,borderRadius:8,backgroundColor:'#FFF3E4',alignItems:'center',justifyContent:'center'}, savedTaskBadgeTextPending:{fontSize:13,fontWeight:'800',color:'#C2650A'}, savedTaskText:{fontSize:13,fontWeight:'700',color:'#24344A',lineHeight:18}, savedTaskMeta:{fontSize:11,color:'#6B778C',marginTop:2,fontWeight:'600'},
   footer:{textAlign:'center',color:'#7B8798',fontSize:12,marginTop:20,fontWeight:'500'},
 });
