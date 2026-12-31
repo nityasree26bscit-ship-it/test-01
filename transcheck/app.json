@@ -30,6 +30,11 @@
     "plugins": [
       "expo-sqlite",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4e287af8-78ca-40a5-80f0-39753d7f8b84"
+      }
+    }
   }
 }

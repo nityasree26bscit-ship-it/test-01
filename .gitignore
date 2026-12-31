@@ -1,13 +1,15 @@
-﻿# Root
+# Root
 c/
 Common-Template/
 
 # Transcheck
 transcheck/node_modules/
 transcheck/.expo/
+transcheck/.agents/
 transcheck/dist/
 transcheck/npm-debug.*
 transcheck/*.jks
+transcheck/*.apk
 transcheck/*.p8
 transcheck/*.p12
 transcheck/*.key

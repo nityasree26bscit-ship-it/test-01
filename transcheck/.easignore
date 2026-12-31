@@ -1,0 +1,26 @@
+# Dependencies and generated outputs
+node_modules/
+.expo/
+.agents/
+dist/
+web-build/
+expo-env.d.ts
+/ios
+/android
+
+# Native keys and credentials
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Logs and local files
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.env*.local
+.DS_Store
+*.pem
+*.tsbuildinfo
