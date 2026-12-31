@@ -267,6 +267,14 @@ const FAQ_CATEGORIES = ['All', 'General', 'Documents', 'Certification', 'Account
 
 const SUPPORT_REQUESTS_KEY = 'transcheck.supportRequests';
 const USER_PROFILE_KEY = 'transcheck.userProfile';
+const SETTINGS_KEY = 'transcheck.settings';
+const DEFAULT_SETTINGS = {
+  checklistReminders: true,
+  requirementReminders: true,
+  priorityReminders: true,
+  showEmail: true,
+  saveHistory: true,
+};
 
 const PROCESS_GUIDE = [
   {
@@ -511,6 +519,15 @@ export default function App() {
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
   const [profileStatus, setProfileStatus] = useState('');
+  const [settings, setSettings] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? { ...DEFAULT_SETTINGS, ...parsed } : { ...DEFAULT_SETTINGS };
+    } catch (_error) {
+      return { ...DEFAULT_SETTINGS };
+    }
+  });
 
   const selectedCategory = CATEGORIES.find((c) => c.id === categoryId) || CATEGORIES[0];
   const categoryDocuments = DOCUMENTS.filter((d) => selectedCategory.docIds.includes(d.id));
@@ -628,6 +645,23 @@ export default function App() {
     saveUserProfile(nextUser);
     setEditingProfile(false);
     setProfileStatus('Profile updated successfully.');
+  };
+  const updateSetting = (key, value) => {
+    const next = { ...settings, [key]: value };
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch (_error) {}
+    setSettings(next);
+  };
+  const clearChecklistHistory = () => {
+    Alert.alert('Clear saved checklists', 'Delete all saved checklist copies stored on this device?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { try { localStorage.removeItem(SAVED_CHECKLISTS_KEY); } catch (_error) {} setSavedChecklists([]); setExpandedSavedId(null); setSaveStatus('All saved checklists were deleted.'); } },
+    ]);
+  };
+  const clearSupportHistory = () => {
+    Alert.alert('Clear support requests', 'Delete all support requests stored on this device?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { try { localStorage.removeItem(SUPPORT_REQUESTS_KEY); } catch (_error) {} setSupportRequests([]); setSupportStatus('All support requests were deleted.'); } },
+    ]);
   };
   const toggleItem = (docId, index) => { const key = `${docId}-${index}`; setChecked((p) => ({ ...p, [key]: !p[key] })); };
   const totalItems = DOCUMENTS.reduce((s, d) => s + d.items.length, 0);
@@ -822,7 +856,12 @@ export default function App() {
       actionLabel: 'See Priorities',
     }] : []),
   ];
-  const activeNotifications = allReminders.filter((n) => !dismissedNotifications.includes(n.key));
+  const activeNotifications = allReminders.filter((n) => {
+    if (dismissedNotifications.includes(n.key)) return false;
+    if (n.key === 'priority') return settings.priorityReminders;
+    if (n.category === 'Checklist') return settings.checklistReminders;
+    return settings.requirementReminders;
+  });
   const filteredNotifications = notificationFilter === 'All' ? activeNotifications : activeNotifications.filter((n) => n.category === notificationFilter);
   const openNotification = (item) => { if (item.docId) setSelectedId(item.docId); setScreen(item.screen); };
   const dismissNotification = (key) => {
@@ -993,6 +1032,9 @@ export default function App() {
               <TouchableOpacity style={styles.headerSearchBtn} activeOpacity={0.8} onPress={() => setScreen('search')} accessibilityLabel="Search">
                 <Text style={styles.headerSearchIcon}>⌕</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={styles.headerSearchBtn} activeOpacity={0.8} onPress={() => setScreen('settings')} accessibilityLabel="Settings">
+                <Text style={styles.headerSettingsIcon}>⚙</Text>
+              </TouchableOpacity>
               {activeNotifications.length > 0 && (
                 <TouchableOpacity style={styles.notifBell} activeOpacity={0.8} onPress={() => setScreen('notifications')} accessibilityLabel={`${activeNotifications.length} notifications`}>
                   <Text style={styles.notifBellIcon}>!</Text>
@@ -1031,6 +1073,7 @@ export default function App() {
               </View>
 
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Available services</Text><Text style={styles.sectionHint}>Choose what you need</Text></View>
+              <ServiceCard icon="⚙" iconBg="#EEF2F7" iconColor="#334155" title="Settings" desc="Manage language, notifications, privacy, and your account." onPress={() => { setProfileStatus(''); setScreen('settings'); }} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc={`Read frequently asked questions or contact support (${FAQ_ITEMS.length} FAQs).`} onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
               <ServiceCard icon="⌕" iconBg="#EAF2FF" iconColor="#1D4ED8" title="Search" desc={`Find document categories and service information (${CATEGORIES.length + SERVICE_CATEGORIES.length} entries).`} onPress={() => setScreen('search')} />
               <ServiceCard icon="!" iconBg="#FFF5EA" iconColor="#C2650A" title="Notifications" desc={`Reminders for pending checklist tasks and incomplete requirements (${activeNotifications.length} active).`} onPress={() => setScreen('notifications')} />
@@ -1051,6 +1094,46 @@ export default function App() {
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Language Selection" desc={`Choose your preferred language (${selectedLanguage.name}).`} onPress={openLanguage} />
               <ServiceCard icon="●" iconBg="#F5F1FF" iconColor="#6D4CC2" title="Profile" desc="View your account details and manage your session." onPress={() => setScreen('profile')} />
               <View style={styles.quickCard}><View style={styles.quickHeader}><Text style={styles.quickTitle}>Quick tip</Text><View style={styles.quickPill}><Text style={styles.quickPillText}>Pro</Text></View></View><Text style={styles.quickText}>Start with the Checklist to verify names, dates, seals, and formatting before submitting a translated document.</Text></View>
+            </>
+          )}
+
+          {screen === 'settings' && (
+            <>
+              <View style={styles.dashboardHero}>
+                <Text style={styles.dashEyebrow}>App Settings</Text>
+                <Text style={styles.dashTitle}>Preferences</Text>
+                <Text style={styles.dashSub}>Customize language, notifications, privacy, and your account on this device.</Text>
+              </View>
+
+              <Text style={styles.sectionTitle}>Language</Text>
+              <ServiceCard icon="文" iconBg="#EAF2FF" iconColor="#1D4ED8" title={`App language: ${selectedLanguage.name}`} desc={`${selectedLanguage.native} · Tap to choose a different language.`} onPress={openLanguage} />
+
+              <Text style={styles.sectionTitle}>Notifications</Text>
+              <View style={styles.checklistCard}>
+                <SettingToggleRow title="Checklist reminders" desc="Show pending checklist banners and alerts." value={settings.checklistReminders} onToggle={() => updateSetting('checklistReminders', !settings.checklistReminders)} />
+                <SettingToggleRow title="Requirement reminders" desc="Show document and missing requirement reminders." value={settings.requirementReminders} onToggle={() => updateSetting('requirementReminders', !settings.requirementReminders)} />
+                <SettingToggleRow title="High priority alerts" desc="Highlight urgent actions that need attention." value={settings.priorityReminders} onToggle={() => updateSetting('priorityReminders', !settings.priorityReminders)} last />
+              </View>
+              <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={() => setScreen('notifications')}><Text style={styles.secondaryBtnText}>View Notifications ({activeNotifications.length})</Text></TouchableOpacity>
+
+              <Text style={styles.sectionTitle}>Privacy</Text>
+              <View style={styles.checklistCard}>
+                <SettingToggleRow title="Show email in profile" desc="Display your email address on your profile and support requests." value={settings.showEmail} onToggle={() => updateSetting('showEmail', !settings.showEmail)} />
+                <SettingToggleRow title="Show saved checklists" desc="Display saved checklist copies on your profile." value={settings.saveHistory} onToggle={() => updateSetting('saveHistory', !settings.saveHistory)} last />
+              </View>
+              <View style={styles.settingActionRow}>
+                <TouchableOpacity style={styles.settingDangerBtn} activeOpacity={0.9} onPress={clearChecklistHistory}><Text style={styles.settingDangerBtnText}>Clear saved checklists</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.settingDangerBtn} activeOpacity={0.9} onPress={clearSupportHistory}><Text style={styles.settingDangerBtnText}>Clear support requests</Text></TouchableOpacity>
+              </View>
+
+              <Text style={styles.sectionTitle}>Account</Text>
+              <View style={styles.profileSection}>
+                <Row label="Name" value={user?.name || 'Reviewer'} />
+                <Row label="Email" value={settings.showEmail ? (user?.email || '-') : 'Hidden'} />
+                <Row label="Preferred language" value={selectedLanguage.name} last />
+              </View>
+              <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9} onPress={() => { startEditingProfile(); setScreen('profile'); }}><Text style={styles.secondaryBtnText}>Edit Profile Information</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={() => Alert.alert('Log out', 'Are you sure you want to log out?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log Out', style: 'destructive', onPress: handleLogout }])}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
             </>
           )}
 
@@ -2256,7 +2339,7 @@ export default function App() {
               <View style={styles.profileCard}>
                 <View style={styles.profileAvatar}><Text style={styles.profileAvatarText}>{firstName.charAt(0).toUpperCase()}</Text></View>
                 <Text style={styles.profileName}>{user?.name || 'Reviewer'}</Text>
-                <Text style={styles.profileEmail}>{user?.email || 'No email provided'}</Text>
+                <Text style={styles.profileEmail}>{settings.showEmail ? (user?.email || 'No email provided') : 'Email hidden by privacy setting'}</Text>
                 <View style={styles.profileBadge}><Text style={styles.profileBadgeText}>TransCheck Member</Text></View>
                 <TouchableOpacity style={styles.profileEditBtn} activeOpacity={0.9} onPress={editingProfile ? () => setEditingProfile(false) : startEditingProfile}>
                   <Text style={styles.profileEditBtnText}>{editingProfile ? 'Cancel Editing' : 'Edit Profile'}</Text>
@@ -2279,7 +2362,7 @@ export default function App() {
                   <View style={styles.profileSection}>
                     <Text style={styles.profileSectionTitle}>Account overview</Text>
                     <Row label="Name" value={user?.name || '-'} />
-                    <Row label="Email" value={user?.email || '-'} />
+                    <Row label="Email" value={settings.showEmail ? (user?.email || '-') : 'Hidden'} />
                     <Row label="Preferred language" value={`${selectedLanguage.name} (${selectedLanguage.native})`} />
                     <Row label="Documents available" value={String(DOCUMENTS.length)} />
                     <Row label="Checklist progress" value={`${progress}%`} last />
@@ -2287,8 +2370,14 @@ export default function App() {
                 </>
               )}
 
-              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Saved checklists</Text><Text style={styles.sectionHint}>{savedChecklists.length} saved</Text></View>
-              {savedChecklists.length === 0 ? (
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Saved checklists</Text><Text style={styles.sectionHint}>{settings.saveHistory ? `${savedChecklists.length} saved` : 'Hidden by privacy setting'}</Text></View>
+              {!settings.saveHistory ? (
+                <View style={styles.uploadEmptyCard}>
+                  <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>▣</Text></View>
+                  <Text style={styles.uploadEmptyTitle}>Saved checklists hidden</Text>
+                  <Text style={styles.uploadEmptyDesc}>Turn on saved checklists in Settings to view your saved copies here.</Text>
+                </View>
+              ) : savedChecklists.length === 0 ? (
                 <View style={styles.uploadEmptyCard}>
                   <View style={styles.uploadEmptyIcon}><Text style={styles.uploadEmptyIconText}>▣</Text></View>
                   <Text style={styles.uploadEmptyTitle}>No saved checklists yet</Text>
@@ -2313,6 +2402,7 @@ export default function App() {
               ))}
 
               <ServiceCard icon="◎" iconBg="#FFF5EA" iconColor="#C2650A" title="Change Language" desc={`Current: ${selectedLanguage.name}. Tap to pick another language.`} onPress={openLanguage} />
+              <ServiceCard icon="⚙" iconBg="#EEF2F7" iconColor="#334155" title="Settings" desc="Manage language, notifications, privacy, and your account." onPress={() => { setProfileStatus(''); setScreen('settings'); }} />
               <ServiceCard icon="?" iconBg="#ECFDF5" iconColor="#047857" title="Help & Support" desc="Read frequently asked questions or contact support." onPress={() => { setSupportStatus(''); setScreen('helpSupport'); }} />
               <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.9} onPress={handleLogout}><Text style={styles.logoutBtnText}>Log Out</Text></TouchableOpacity>
             </>
@@ -2344,6 +2434,19 @@ function ServiceCard({ icon, iconBg, iconColor, title, desc, onPress }) {
   );
 }
 function Row({ label, value, last }) { return <View style={[styles.profileRow, last && { borderBottomWidth: 0 }]}><Text style={styles.profileRowLabel}>{label}</Text><Text style={styles.profileRowValue}>{value}</Text></View>; }
+function SettingToggleRow({ title, desc, value, onToggle, last }) {
+  return (
+    <TouchableOpacity style={[styles.settingRow, last && { borderBottomWidth: 0 }]} activeOpacity={0.8} onPress={onToggle}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.settingTitle}>{title}</Text>
+        <Text style={styles.settingDesc}>{desc}</Text>
+      </View>
+      <View style={[styles.settingSwitch, value && styles.settingSwitchOn]}>
+        <View style={[styles.settingSwitchThumb, value && styles.settingSwitchThumbOn]} />
+      </View>
+    </TouchableOpacity>
+  );
+}
 function NavItem({ label, icon, active, onPress }) { return <TouchableOpacity style={styles.navItem} onPress={onPress} activeOpacity={0.8}><View style={[styles.navIconWrap, active && styles.navIconWrapActive]}><Text style={[styles.navIcon, active && styles.navIconActive]}>{icon}</Text></View><Text style={[styles.navLabel, active && styles.navLabelActive]}>{label}</Text></TouchableOpacity>; }
 function Feature({ text }) { return <View style={styles.featureRow}><View style={styles.featureIcon}><Text style={styles.featureIconText}>✓</Text></View><Text style={styles.featureText}>{text}</Text></View>; }
 function Stat({ label, value }) { return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>; }
@@ -2416,7 +2519,9 @@ const styles = StyleSheet.create({
   guideNavRow:{flexDirection:'row',gap:10,marginTop:16}, guideNavBtn:{flex:1,paddingVertical:12,borderRadius:12,alignItems:'center',borderWidth:1,borderColor:'#DCE5F0',backgroundColor:'#F8FAFD'}, guideNavBtnDisabled:{opacity:0.5}, guideNavBtnText:{fontSize:13,fontWeight:'800',color:'#1D4ED8'}, guideNavBtnTextDisabled:{color:'#8A94A6'},
   guideOverviewRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, guideOverviewIcon:{width:36,height:36,borderRadius:11,alignItems:'center',justifyContent:'center'}, guideOverviewIconText:{fontSize:17,fontWeight:'800'},
   notifBanner:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#F6D7B0',marginBottom:20,shadowColor:'#C2650A',shadowOpacity:0.06,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifBannerClear:{borderColor:'#BBF7D0',backgroundColor:'#F0FDF4'}, notifBannerTop:{flexDirection:'row',alignItems:'flex-start',gap:12}, notifBannerIcon:{width:40,height:40,borderRadius:12,alignItems:'center',justifyContent:'center'}, notifBannerIconText:{fontSize:19,fontWeight:'800'}, notifBannerTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:4}, notifBannerMsg:{fontSize:13,color:'#5E6F8D',lineHeight:19}, notifBannerActions:{flexDirection:'row',gap:10,marginTop:12}, notifBannerBtn:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D'}, notifBannerBtnText:{fontSize:12,fontWeight:'800',color:'#C2650A'}, notifBannerDismiss:{paddingVertical:8,paddingHorizontal:12,borderRadius:10,backgroundColor:'#F8FAFD',borderWidth:1,borderColor:'#DCE5F0'}, notifBannerDismissText:{fontSize:12,fontWeight:'700',color:'#64748B'},
-  headerRight:{flexDirection:'row',alignItems:'center',gap:8}, headerSearchBtn:{width:38,height:38,borderRadius:12,backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF',alignItems:'center',justifyContent:'center'}, headerSearchIcon:{fontSize:24,fontWeight:'800',color:'#1D4ED8',lineHeight:26},
+  headerRight:{flexDirection:'row',alignItems:'center',gap:8}, headerSearchBtn:{width:38,height:38,borderRadius:12,backgroundColor:'#EAF2FF',borderWidth:1,borderColor:'#D6E6FF',alignItems:'center',justifyContent:'center'}, headerSearchIcon:{fontSize:24,fontWeight:'800',color:'#1D4ED8',lineHeight:26}, headerSettingsIcon:{fontSize:19,fontWeight:'800',color:'#1D4ED8'},
+  dashTitle:{color:'#FFFFFF',fontSize:28,fontWeight:'800',marginBottom:8,letterSpacing:-0.5},
+  settingRow:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#F2F5F9'}, settingTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:3}, settingDesc:{fontSize:12,color:'#6B778C',lineHeight:18}, settingSwitch:{width:46,height:27,borderRadius:14,backgroundColor:'#CBD5E1',padding:3,justifyContent:'center'}, settingSwitchOn:{backgroundColor:'#1D4ED8'}, settingSwitchThumb:{width:21,height:21,borderRadius:11,backgroundColor:'#FFFFFF'}, settingSwitchThumbOn:{alignSelf:'flex-end'}, settingActionRow:{gap:10,marginTop:12}, settingDangerBtn:{backgroundColor:'#FEF2F2',borderWidth:1,borderColor:'#FECACA',borderRadius:12,paddingVertical:12,alignItems:'center'}, settingDangerBtnText:{fontSize:13,fontWeight:'800',color:'#DC2626'},
   searchResultCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,flexDirection:'row',alignItems:'center',gap:14,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, searchResultIcon:{width:46,height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, searchResultIconText:{fontSize:20,fontWeight:'800'}, searchResultTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, searchResultTitle:{fontSize:15,fontWeight:'800',color:'#16253B',marginBottom:3}, searchResultSub:{fontSize:12,color:'#6B778C',lineHeight:18}, notifBell:{width:38,height:38,borderRadius:12,backgroundColor:'#FFF3E4',borderWidth:1,borderColor:'#FCD34D',alignItems:'center',justifyContent:'center'}, notifBellIcon:{fontSize:18,fontWeight:'800',color:'#C2650A'}, notifBellCount:{position:'absolute',top:-5,right:-5,minWidth:18,height:18,borderRadius:9,backgroundColor:'#DC2626',alignItems:'center',justifyContent:'center',paddingHorizontal:4}, notifBellCountText:{color:'#FFFFFF',fontSize:10,fontWeight:'800'},
   notifCard:{backgroundColor:'#FFFFFF',borderRadius:20,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:12,shadowColor:'#1A2B4C',shadowOpacity:0.04,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:1}, notifCardTop:{flexDirection:'row',alignItems:'center',gap:12}, notifCardIcon:{width:44,height:44,borderRadius:14,alignItems:'center',justifyContent:'center'}, notifCardIconText:{fontSize:20,fontWeight:'800'}, notifCardTag:{fontSize:10,fontWeight:'800',letterSpacing:0.7,marginBottom:3}, notifCardTitle:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, notifCardMsg:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12}, notifCardActions:{flexDirection:'row',gap:10,marginTop:14}, notifActionBtn:{flex:1,paddingVertical:10,borderRadius:10,alignItems:'center',borderWidth:1,backgroundColor:'#F8FAFD'}, notifActionBtnText:{fontSize:12,fontWeight:'800'}, notifDismissBtn:{paddingVertical:10,paddingHorizontal:14,borderRadius:10,alignItems:'center',backgroundColor:'#FEE2E2',borderWidth:1,borderColor:'#FECACA'}, notifDismissBtnText:{fontSize:12,fontWeight:'800',color:'#DC2626'},
   faqCard:{backgroundColor:'#FFFFFF',borderRadius:18,padding:16,borderWidth:1,borderColor:'#E7EBF2',marginBottom:10}, faqHeader:{flexDirection:'row',alignItems:'center',gap:12}, faqCategory:{fontSize:10,fontWeight:'800',color:'#047857',letterSpacing:0.7,marginBottom:3}, faqQuestion:{fontSize:15,fontWeight:'800',color:'#16253B',lineHeight:20}, faqToggle:{fontSize:22,fontWeight:'700',color:'#1D4ED8',paddingHorizontal:4}, faqAnswer:{fontSize:13,color:'#4A5A72',lineHeight:20,marginTop:12,paddingTop:12,borderTopWidth:1,borderTopColor:'#F2F5F9'},
